@@ -365,8 +365,7 @@ export default function SchedulePage() {
                 {f !== "전체" && (
                   <span style={{
                     width:7, height:7, borderRadius:"50%", flexShrink:0,
-                    background: active ? st.dot : "var(--text-muted)",
-                    transition:"background 0.15s",
+                    background: st.dot,
                   }} />
                 )}
                 {f}
