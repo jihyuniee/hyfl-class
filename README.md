@@ -46,7 +46,7 @@ Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/bui
 
 ## 자율·진로활동 작성하기
 
-학급 메뉴 **활동 → 자율·진로활동 작성하기** 또는 `/school-record`에서 이용합니다.
+학급 메뉴 **자율활동 → 자율·진로활동 작성하기** 또는 `/school-record`에서 이용합니다.
 
 운영 연결 순서
 

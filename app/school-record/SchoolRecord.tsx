@@ -31,11 +31,11 @@ function getClient() {
 
 type Saved = { answers: Answers; revision: number; updated_at: string; submitted_at: string | null };
 type Student = {
-  role: "student"; name: string; class_id: string; student_number: string; response: Saved | null;
+  role: "student"; name: string; class_id: string; student_number: string; response: Saved | null; is_test?: boolean;
 };
 export type ReportRow = {
   student_number: string; name: string; status: "missing" | "draft" | "submitted";
-  updated_at: string | null; submitted_at: string | null; answers: Answers | null;
+  updated_at: string | null; submitted_at: string | null; answers: Answers | null; is_test?: boolean;
 };
 export type Teacher = { role: "teacher"; name: string; class_id: string; students: ReportRow[] };
 
@@ -246,7 +246,7 @@ export default function SchoolRecord() {
   const [notice, setNotice] = useState("");
   const [startingLogin, setStartingLogin] = useState(false);
   const [reload, setReload] = useState(0);
-  const [previewMode, setPreviewMode] = useState<"student" | "excel" | null>(null);
+  const [previewMode, setPreviewMode] = useState<"student" | "excel" | "test" | null>(null);
 
   useEffect(() => {
     const client = getClient();
@@ -313,6 +313,10 @@ export default function SchoolRecord() {
     setNotice(error ? "로그아웃에 실패했습니다. 다시 시도해 주세요." : "");
   }
 
+  const teacher = account.kind === "ready" && account.workspace.role === "teacher" ? account.workspace : null;
+  const testStudents = teacher?.students.filter(student => student.is_test) ?? [];
+  const classStudents = teacher?.students.filter(student => !student.is_test) ?? [];
+
   return (
     <main className={styles.shell}>
       <header className={styles.header}>
@@ -332,7 +336,10 @@ export default function SchoolRecord() {
         <button type="button" onClick={() => setReload(value => value + 1)}>다시 불러오기</button>
       </div>}
       {account.kind === "ready" && (account.workspace.role === "student"
-        ? <StudentForm key={account.user} student={account.workspace} />
+        ? <>
+            {account.workspace.is_test && <p className={styles.previewNotice}>테스트 계정으로 접속했습니다. 저장과 제출 내역은 교사 화면의 테스트 제출 현황에 표시됩니다.</p>}
+            <StudentForm key={account.user} student={account.workspace} />
+          </>
         : <>
             <div className={styles.buttonRow} aria-label="교사 미리보기">
               <button type="button" className={styles.secondary} aria-pressed={previewMode === null}
@@ -341,13 +348,19 @@ export default function SchoolRecord() {
                 onClick={() => setPreviewMode("student")}>학생 작성 화면 미리보기</button>
               <button type="button" className={styles.secondary} aria-pressed={previewMode === "excel"}
                 onClick={() => setPreviewMode("excel")}>예시 엑셀 보기</button>
+              {!!testStudents.length && <button type="button" className={styles.secondary} aria-pressed={previewMode === "test"}
+                onClick={() => setPreviewMode("test")}>테스트 제출 현황</button>}
             </div>
-            {previewMode && <p className={styles.previewNotice}>가상 학생 자료로 보는 미리보기입니다. 입력·저장·제출은 이 화면에서만 체험할 수 있습니다.</p>}
+            {(previewMode === "student" || previewMode === "excel") && <p className={styles.previewNotice}>가상 학생 자료로 보는 미리보기입니다. 입력·저장·제출은 이 화면에서만 체험할 수 있습니다.</p>}
             {previewMode === "student"
               ? <StudentForm student={exampleStudent} preview />
               : previewMode === "excel"
                 ? <TeacherReport key="example" teacher={exampleTeacher} example />
-                : <TeacherReport key={account.user} teacher={account.workspace} refresh={() => setReload(value => value + 1)} />}
+                : <TeacherReport key={previewMode === "test" ? "test" : account.user} teacher={{
+                  ...account.workspace,
+                  class_id: previewMode === "test" ? `${account.workspace.class_id} 테스트` : account.workspace.class_id,
+                  students: previewMode === "test" ? testStudents : classStudents,
+                }} refresh={() => setReload(value => value + 1)} />}
           </>)}
     </main>
   );
