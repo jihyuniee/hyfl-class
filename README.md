@@ -44,9 +44,9 @@ Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/bui
 날짜 경계 테스트는 Node.js 22.6 이상에서 `npm test`로 실행합니다.
 한국 시간 자정, 시험 전날·시작일·종료일·종료 다음 날, 종료일 미확인, 기말고사 선택을 검증합니다.
 
-## 학교생활기록부 기재 참고 자료
+## 자율·진로활동 작성하기
 
-학급 메뉴 **활동 → 생기부 기초 자료** 또는 `/school-record`에서 이용합니다.
+학급 메뉴 **활동 → 자율·진로활동 작성하기** 또는 `/school-record`에서 이용합니다.
 
 운영 연결 순서
 
