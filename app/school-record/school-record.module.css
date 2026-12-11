@@ -68,3 +68,25 @@
 
 .buttonRow button[aria-pressed="true"] { background: #234468; color: #fff; }
 .previewNotice { padding: .6rem .75rem; background: #eff4f9; border-radius: .4rem; margin: .7rem 0; }
+
+
+.formNav { display: flex; flex-wrap: wrap; gap: .45rem .8rem; margin-top: .85rem; }
+.formNav a { color: #234468; text-decoration: underline; text-underline-offset: .2em; }
+.section[id] { scroll-margin-top: 6rem; }
+.priorityGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem; margin-top: .6rem; }
+.priorityGrid select { width: 100%; min-width: 0; font-weight: 500; }
+.priorityGrid select:disabled { opacity: .72; cursor: default; }
+.answer textarea[aria-invalid="true"] { border-color: #9e2626; }
+.saveBar {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  background: #fff;
+  border-top: 1px solid #bac8d8;
+  padding: .65rem 0 calc(.65rem + env(safe-area-inset-bottom));
+}
+.saveBar > p { margin: 0 0 .4rem; }
+@media (max-width: 38rem) {
+  .priorityGrid { grid-template-columns: 1fr; }
+  .saveBar { bottom: 4rem; }
+}

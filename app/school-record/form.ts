@@ -44,7 +44,7 @@ export const form = {
     "기타"
   ],
   "autonomousPrompts": [
-    "참여한 항목에 √ 하고, 우선 적으로 적을 것 순서대로 ①,①,③ 기재",
+    "참여한 활동에 체크하고, 기재를 희망하는 활동을 ①, ②, ③ 순서로 선택하세요.",
     "# 우선적으로 기재되었으면 하는 프로그램과 관련하여 구체적 활동 내용을 기재하세요."
   ],
   "careerPrompts": [
@@ -110,4 +110,26 @@ export function submissionIssue(answers: Answers) {
   if (!Object.values(answers).some(value => typeof value === "string" ? value.trim() : value.length)) {
     return "참여 활동을 체크하거나 답변을 한 항목 이상 작성하세요.";
   }
+}
+
+
+export const priorityMarkers = ["①", "②", "③"] as const;
+
+export function readPriority(text = ""): string[] | null {
+  if (!text.trim()) return ["", "", ""];
+  const pattern = /([①②③])\s*([^①②③]+?)(?=\s*[①②③]|$)/gu;
+  const parts = [...text.matchAll(pattern)];
+  if (!parts.length || parts[0].index !== 0 || parts.map(part => part[0]).join("").replace(/\s+/gu, "") !== text.replace(/\s+/gu, "")) return null;
+  const slots = ["", "", ""];
+  for (const [, marker, raw] of parts) {
+    const index = priorityMarkers.findIndex(value => value === marker);
+    const name = raw.trim();
+    if (slots[index] || !activityOptions.autonomousActivities.some(value => value === name)) return null;
+    slots[index] = name;
+  }
+  return slots;
+}
+
+export function writePriority(slots: string[]) {
+  return slots.map((name, index) => name ? `${priorityMarkers[index]} ${name}` : "").filter(Boolean).join("\n");
 }
