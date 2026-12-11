@@ -3,7 +3,7 @@
 import { createClient, type Session } from "@supabase/supabase-js";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
-  count, form, submissionIssue, summaryFields, textFields,
+  activityOptions, count, form, priorityMarkers, readPriority, submissionIssue, summaryFields, textFields, writePriority,
   type ActivityField, type Answers, type TextField,
 } from "./form";
 import { TeacherReport, formatDate } from "./TeacherReport";
@@ -72,8 +72,8 @@ type Account =
   | { kind: "loading" | "signed-out" | "blocked" | "error" }
   | { kind: "ready"; workspace: Student | Teacher; user: string };
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return <section className={styles.section}><h2>{title}</h2><div className={styles.sectionBody}>{children}</div></section>;
+function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+  return <section id={id} className={styles.section}><h2>{title}</h2><div className={styles.sectionBody}>{children}</div></section>;
 }
 
 function Checklist({ field, columns, answers, onChange }: {
@@ -116,6 +116,9 @@ function StudentForm({ student, preview = false }: { student: Student; preview?:
   const submitted = Boolean(saved?.submitted_at);
   const dirty = JSON.stringify(answers) !== JSON.stringify(saved?.answers ?? {});
   const summaryCount = summaryFields.reduce((sum, key) => sum + count(answers[key]), 0);
+  const priorities = readPriority(answers.priority);
+  const selectedActivities = activityOptions.autonomousActivities.filter((_, index) => answers.autonomousActivities?.includes(index));
+  const sections = ["autonomous", "career", "summary", "other"] as const;
 
   useEffect(() => {
     if (preview || !dirty || submitted) return;
@@ -125,12 +128,13 @@ function StudentForm({ student, preview = false }: { student: Student; preview?:
   }, [dirty, preview, submitted]);
 
   function field(key: TextField, rows = 2, limit?: number, label = textFields[key]) {
+    const tooLong = Boolean(limit && count(answers[key]) > limit);
     return (
       <label className={styles.answer}>
         <span>{label}</span>
-        <textarea rows={rows} value={answers[key] ?? ""} maxLength={4000}
+        <textarea rows={rows} value={answers[key] ?? ""} maxLength={4000} aria-invalid={tooLong || undefined}
           onChange={event => setAnswers(previous => ({ ...previous, [key]: Array.from(event.target.value).slice(0, 2000).join("") }))} />
-        {limit && <small aria-live="polite">{count(answers[key])} / {limit}자</small>}
+        {limit && <small className={tooLong ? styles.error : undefined}>{count(answers[key])} / {limit}자{tooLong && ` · ${count(answers[key]) - limit}자 초과`}</small>}
       </label>
     );
   }
@@ -182,7 +186,16 @@ function StudentForm({ student, preview = false }: { student: Student; preview?:
   }
 
   function choose(field: ActivityField, selected: number[]) {
-    setAnswers(previous => ({ ...previous, [field]: selected }));
+    setAnswers(previous => {
+      const next = { ...previous, [field]: selected };
+      if (field !== "autonomousActivities" || !previous.priority) return next;
+      const ranked = readPriority(previous.priority);
+      if (ranked) {
+        const eligible = selected.map(index => activityOptions.autonomousActivities[index]);
+        next.priority = writePriority(ranked.filter(name => eligible.some(value => value === name)));
+      }
+      return next;
+    });
   }
 
   return (
@@ -194,25 +207,51 @@ function StudentForm({ student, preview = false }: { student: Student; preview?:
       if (!issue && !submitted && !pending) setConfirmSubmit(true);
     }}>
       <div className={styles.identity}><span>학번 <strong>{student.student_number}</strong></span><span>이름 <strong>{student.name}</strong></span></div>
+      <nav className={styles.formNav} aria-label="작성 항목 바로가기">
+        {sections.map((id, index) => <a key={id} href={`#${id}`}>{form.sections[index]}</a>)}
+      </nav>
       <fieldset className={styles.formFields} disabled={pending || submitted || confirmSubmit}>
         <legend>항목 및 내용</legend>
-        <Section title={form.sections[0]}>
+        <Section id="autonomous" title={form.sections[0]}>
           <Checklist field="autonomousActivities" columns={form.autonomousColumns} answers={answers} onChange={choose} />
-          {field("priority")}
+          {priorities ? (
+            <fieldset className={styles.checklist}>
+              <legend>기재 희망 순서</legend>
+              <p>{form.autonomousPrompts[0]} 체크한 활동만 선택할 수 있어요.</p>
+              <div className={styles.priorityGrid}>
+                {priorities.map((name, index) => (
+                  <label key={priorityMarkers[index]} className={styles.answer}>
+                    <span>{index + 1}순위</span>
+                    <select value={name} disabled={!name && (!selectedActivities.length || (index > 0 && !priorities[index - 1]))} onChange={event => {
+                      const next = [...priorities];
+                      if (event.target.value) next[index] = event.target.value;
+                      else next.splice(index, 1);
+                      setAnswers(previous => ({ ...previous, priority: writePriority(next) }));
+                    }}>
+                      <option value="">{selectedActivities.length ? "선택 안 함" : "활동을 먼저 체크하세요"}</option>
+                      {name && !selectedActivities.some(activity => activity === name) && <option value={name}>{name}</option>}
+                      {selectedActivities.filter(activity => activity === name || !priorities.includes(activity))
+                        .map(activity => <option key={activity} value={activity}>{activity}</option>)}
+                    </select>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          ) : field("priority", 3)}
           {field("autonomous", 6, 500)}
         </Section>
-        <Section title={form.sections[1]}>
-          <p>{form.careerPrompts[0]}</p>
+        <Section id="career" title={form.sections[1]}>
+          <p>{form.careerPrompts[0]} 추가 내용은 선택 사항입니다.</p>
           <Checklist field="careerActivities" columns={form.careerColumns} answers={answers} onChange={choose} />
           {field("career", 5, 500)}
         </Section>
-        <Section title={form.sections[2]}>
+        <Section id="summary" title={form.sections[2]}>
           {field("role")}
           <h3>{form.summary[1]}</h3>
           {summaryFields.slice(1).map(key => <div key={key}>{field(key, 3)}</div>)}
-          <small aria-live="polite">종합 의견 합계 {summaryCount} / 300자</small>
+          <small className={summaryCount > 300 ? styles.error : undefined}>종합 의견 합계 {summaryCount} / 300자{summaryCount > 300 && ` · ${summaryCount - 300}자 초과`}</small>
         </Section>
-        <Section title={form.sections[3]}>
+        <Section id="other" title={form.sections[3]}>
           <h3>{form.other[0]}</h3>
           {field("selfPraise", 5)}
           <h3>{form.other[2]}</h3>
@@ -221,8 +260,8 @@ function StudentForm({ student, preview = false }: { student: Student; preview?:
           {field("roleModel", 5)}
         </Section>
       </fieldset>
-      <div className={styles.actions}>
-        <p role="status">{message || (submitted ? `제출 완료 · ${formatDate(saved?.submitted_at)}` : dirty ? "저장되지 않은 변경 사항이 있습니다." : saved ? `임시저장 · ${formatDate(saved.updated_at)}` : "")}</p>
+      <div className={submitted ? styles.actions : `${styles.actions} ${styles.saveBar}`}>
+        <p role="status">{pending ? "저장 중…" : dirty ? "저장되지 않은 변경 사항이 있습니다." : (message || (submitted ? `제출 완료 · ${formatDate(saved?.submitted_at)}` : saved ? `임시저장 · ${formatDate(saved.updated_at)}` : "작성 중에도 임시저장할 수 있어요."))}</p>
         {error && <p role="alert" className={styles.error}>{error}</p>}
         {confirmSubmit ? (
           <div className={styles.confirm}>
