@@ -65,3 +65,6 @@
   .checkColumns { grid-template-columns: 1fr; }
   .shell { margin-top: .75rem; }
 }
+
+.buttonRow button[aria-pressed="true"] { background: #234468; color: #fff; }
+.previewNotice { padding: .6rem .75rem; background: #eff4f9; border-radius: .4rem; margin: .7rem 0; }

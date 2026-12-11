@@ -1,5 +1,5 @@
 export const form = {
-  "title": "학교생활기록부 기재 참고 자료",
+  "title": "자율·진로활동 작성하기",
   "autonomousColumns": [
     [
       "임원",
