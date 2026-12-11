@@ -32,6 +32,7 @@ const NAV_GROUPS = [
       { href: "/todo", label: "나의 할일 ✅" },
       { href: "/schedule", label: "일정/수행" },
       { href: "/roles", label: "1인1역할" },
+      { href: "/school-record", label: "생기부 기초 자료" },
       { href: "/cleaning", label: "청소" },
       { href: "/study", label: "야자 신청" },
     ],

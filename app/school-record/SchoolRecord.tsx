@@ -1,0 +1,298 @@
+"use client";
+
+import { createClient, type Session } from "@supabase/supabase-js";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  count, form, submissionIssue, summaryFields, textFields,
+  type ActivityField, type Answers, type TextField,
+} from "./form";
+import { TeacherReport, formatDate } from "./TeacherReport";
+import styles from "./school-record.module.css";
+
+const route = "/school-record";
+type Database = { public: {
+  Tables: Record<never, never>;
+  Views: Record<never, never>;
+  Functions: {
+    school_record_workspace: { Args: Record<never, never>; Returns: Student | Teacher | null };
+    school_record_save: { Args: { p_answers: Answers; p_revision: number; p_submit: boolean }; Returns: Saved };
+  };
+} };
+let authClient: ReturnType<typeof createClient<Database>> | undefined;
+
+function getClient() {
+  authClient ??= createClient<Database>(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    { auth: { flowType: "pkce", storageKey: "hyfl-school-record-session" } },
+  );
+  return authClient;
+}
+
+type Saved = { answers: Answers; revision: number; updated_at: string; submitted_at: string | null };
+type Student = {
+  role: "student"; name: string; class_id: string; student_number: string; response: Saved | null;
+};
+export type ReportRow = {
+  student_number: string; name: string; status: "missing" | "draft" | "submitted";
+  updated_at: string | null; submitted_at: string | null; answers: Answers | null;
+};
+export type Teacher = { role: "teacher"; name: string; class_id: string; students: ReportRow[] };
+
+type Account =
+  | { kind: "loading" | "signed-out" | "blocked" | "error" }
+  | { kind: "ready"; workspace: Student | Teacher; user: string };
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return <section className={styles.section}><h2>{title}</h2><div className={styles.sectionBody}>{children}</div></section>;
+}
+
+function Checklist({ field, columns, answers, onChange }: {
+  field: ActivityField; columns: ReadonlyArray<readonly string[]>;
+  answers: Answers; onChange: (key: ActivityField, values: number[]) => void;
+}) {
+  const selected = answers[field] ?? [];
+  return (
+    <fieldset className={styles.checklist}>
+      <legend>참여 활동</legend>
+      <div className={styles.checkColumns}>
+        {columns.map((choices, column) => {
+          const offset = columns.slice(0, column).reduce((sum, items) => sum + items.length, 0);
+          return <div key={choices[0]}>{choices.map((label, index) => {
+            const value = offset + index;
+            const checked = selected.includes(value);
+            return (
+              <label key={label} className={styles.checkOption}>
+                <input type="checkbox" checked={checked} onChange={() => onChange(field,
+                  checked ? selected.filter(item => item !== value) : [...selected, value].sort((a, b) => a - b),
+                )} />
+                <span>{label}</span>
+              </label>
+            );
+          })}</div>;
+        })}
+      </div>
+    </fieldset>
+  );
+}
+
+function StudentForm({ student }: { student: Student }) {
+  const [saved, setSaved] = useState(student.response);
+  const [answers, setAnswers] = useState<Answers>(student.response?.answers ?? {});
+  const [pending, setPending] = useState(false);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  const [confirmSubmit, setConfirmSubmit] = useState(false);
+  const saving = useRef(false);
+  const submitted = Boolean(saved?.submitted_at);
+  const dirty = JSON.stringify(answers) !== JSON.stringify(saved?.answers ?? {});
+  const summaryCount = summaryFields.reduce((sum, key) => sum + count(answers[key]), 0);
+
+  useEffect(() => {
+    if (!dirty || submitted) return;
+    const handleUnload = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", handleUnload);
+    return () => window.removeEventListener("beforeunload", handleUnload);
+  }, [dirty, submitted]);
+
+  function field(key: TextField, rows = 2, limit?: number, label = textFields[key]) {
+    return (
+      <label className={styles.answer}>
+        <span>{label}</span>
+        <textarea rows={rows} value={answers[key] ?? ""} maxLength={4000}
+          onChange={event => setAnswers(previous => ({ ...previous, [key]: Array.from(event.target.value).slice(0, 2000).join("") }))} />
+        {limit && <small aria-live="polite">{count(answers[key])} / {limit}자</small>}
+      </label>
+    );
+  }
+
+  async function save(submit: boolean) {
+    if (saving.current || submitted) return;
+    if (submit) {
+      const issue = submissionIssue(answers);
+      if (issue) { setError(issue); setConfirmSubmit(false); return; }
+    }
+
+    saving.current = true;
+    setPending(true);
+    setMessage("");
+    setError("");
+    try {
+      const result = await getClient().rpc("school_record_save", {
+        p_answers: answers, p_revision: saved?.revision ?? 0, p_submit: submit,
+      });
+      if (result.error) {
+        const conflict = result.error.code === "40001";
+        setError(conflict
+          ? "다른 창에서 기록이 저장되었거나 제출되었습니다. 지금 작성한 내용을 복사해 둔 뒤 새로고침하세요."
+          : "저장하지 못했습니다. 연결 상태를 확인한 뒤 다시 시도하세요.");
+        return;
+      }
+      const next = result.data;
+      setSaved(next);
+      setAnswers(next.answers);
+      setMessage(submit ? "제출했습니다." : "임시저장했습니다.");
+    } catch {
+      setError("저장하지 못했습니다. 연결 상태를 확인한 뒤 다시 시도하세요.");
+    } finally {
+      saving.current = false;
+      setPending(false);
+      setConfirmSubmit(false);
+    }
+  }
+
+  function choose(field: ActivityField, selected: number[]) {
+    setAnswers(previous => ({ ...previous, [field]: selected }));
+  }
+
+  return (
+    <form onSubmit={event => {
+      event.preventDefault();
+      const issue = submissionIssue(answers);
+      setMessage("");
+      setError(issue ?? "");
+      if (!issue && !submitted && !pending) setConfirmSubmit(true);
+    }}>
+      <div className={styles.identity}><span>학번 <strong>{student.student_number}</strong></span><span>이름 <strong>{student.name}</strong></span></div>
+      <fieldset className={styles.formFields} disabled={pending || submitted || confirmSubmit}>
+        <legend>항목 및 내용</legend>
+        <Section title={form.sections[0]}>
+          <Checklist field="autonomousActivities" columns={form.autonomousColumns} answers={answers} onChange={choose} />
+          {field("priority")}
+          {field("autonomous", 6, 500)}
+        </Section>
+        <Section title={form.sections[1]}>
+          <p>{form.careerPrompts[0]}</p>
+          <Checklist field="careerActivities" columns={form.careerColumns} answers={answers} onChange={choose} />
+          {field("career", 5, 500)}
+        </Section>
+        <Section title={form.sections[2]}>
+          {field("role")}
+          <h3>{form.summary[1]}</h3>
+          {summaryFields.slice(1).map(key => <div key={key}>{field(key, 3)}</div>)}
+          <small aria-live="polite">종합 의견 합계 {summaryCount} / 300자</small>
+        </Section>
+        <Section title={form.sections[3]}>
+          <h3>{form.other[0]}</h3>
+          {field("selfPraise", 5)}
+          <h3>{form.other[2]}</h3>
+          <p>{form.other[3]}</p>
+          {field("gratitude", 5)}
+          {field("roleModel", 5)}
+        </Section>
+      </fieldset>
+      <div className={styles.actions}>
+        <p role="status">{message || (submitted ? `제출 완료 · ${formatDate(saved?.submitted_at)}` : dirty ? "저장되지 않은 변경 사항이 있습니다." : saved ? `임시저장 · ${formatDate(saved.updated_at)}` : "")}</p>
+        {error && <p role="alert" className={styles.error}>{error}</p>}
+        {confirmSubmit ? (
+          <div className={styles.confirm}>
+            <p>제출 후에는 수정할 수 없습니다. 제출할까요?</p>
+            <button type="button" className={styles.secondary} disabled={pending} onClick={() => setConfirmSubmit(false)}>계속 작성</button>
+            <button type="button" disabled={pending} onClick={() => void save(true)}>최종 제출</button>
+          </div>
+        ) : !submitted && (
+          <div className={styles.buttonRow}>
+            <button type="button" className={styles.secondary} disabled={pending} onClick={() => void save(false)}>임시저장</button>
+            <button type="submit" disabled={pending}>제출</button>
+          </div>
+        )}
+      </div>
+    </form>
+  );
+}
+
+export default function SchoolRecord() {
+  const [account, setAccount] = useState<Account>({ kind: "loading" });
+  const [notice, setNotice] = useState("");
+  const [startingLogin, setStartingLogin] = useState(false);
+  const [reload, setReload] = useState(0);
+
+  useEffect(() => {
+    const client = getClient();
+    const url = new URL(window.location.href);
+    if (url.searchParams.has("error") || url.searchParams.has("error_description")) {
+      setNotice("Google 로그인을 완료하지 못했습니다. 학교 계정으로 다시 시도해 주세요.");
+      window.history.replaceState(null, "", route);
+    }
+
+    let active = true;
+    let version = 0;
+    let lastUser: string | undefined;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    function update(session: Session | null) {
+      const user = session?.user.id;
+      if (user && user === lastUser) return;
+      lastUser = user;
+      const attempt = ++version;
+      clearTimeout(timer);
+      if (!session) { setAccount({ kind: "signed-out" }); return; }
+      setAccount({ kind: "loading" });
+      // Run outside Supabase's auth callback lock.
+      timer = setTimeout(async () => {
+        try {
+          const { data, error } = await client.rpc("school_record_workspace");
+          if (!active || version !== attempt) return;
+          if (error) setAccount({ kind: "error" });
+          else if (!data) setAccount({ kind: "blocked" });
+          else setAccount({ kind: "ready", workspace: data, user: user! });
+        } catch {
+          if (active && version === attempt) setAccount({ kind: "error" });
+        }
+      }, 0);
+    }
+    const listener = client.auth.onAuthStateChange((_event, session) => update(session));
+    return () => {
+      active = false;
+      clearTimeout(timer);
+      listener.data.subscription.unsubscribe();
+    };
+  }, [reload]);
+
+  async function login() {
+    if (startingLogin) return;
+    setStartingLogin(true);
+    setNotice("");
+    try {
+      const { error } = await getClient().auth.signInWithOAuth({
+        provider: "google",
+        options: {
+          redirectTo: new URL(route, window.location.origin).href,
+          queryParams: { hd: "hyfl.hs.kr", prompt: "select_account" },
+        },
+      });
+      if (error) throw error;
+    } catch {
+      setNotice("Google 로그인을 시작할 수 없습니다. 잠시 후 다시 시도하거나 학교에 문의해 주세요.");
+      setStartingLogin(false);
+    }
+  }
+
+  async function logout() {
+    const { error } = await getClient().auth.signOut({ scope: "local" });
+    setNotice(error ? "로그아웃에 실패했습니다. 다시 시도해 주세요." : "");
+  }
+
+  return (
+    <main className={styles.shell}>
+      <header className={styles.header}>
+        <h1>{form.title}</h1>
+        {(account.kind === "ready" || account.kind === "blocked" || account.kind === "error") &&
+          <button type="button" className={styles.secondary} onClick={() => void logout()}>로그아웃</button>}
+      </header>
+      {notice && <p role="alert" className={styles.error}>{notice}</p>}
+      {account.kind === "loading" && <p role="status">계정을 확인하는 중입니다.</p>}
+      {account.kind === "signed-out" && <div className={styles.login}>
+        <p>학교 Google 계정(@hyfl.hs.kr)으로 로그인하세요.</p>
+        <button type="button" disabled={startingLogin} onClick={() => void login()}>학교 Google 계정으로 로그인</button>
+      </div>}
+      {account.kind === "blocked" && <p role="alert">작성 또는 열람 권한이 등록된 학교 계정으로 로그인하세요.</p>}
+      {account.kind === "error" && <div className={styles.login}>
+        <p role="alert">계정 정보를 불러오지 못했습니다.</p>
+        <button type="button" onClick={() => setReload(value => value + 1)}>다시 불러오기</button>
+      </div>}
+      {account.kind === "ready" && (account.workspace.role === "student"
+        ? <StudentForm key={account.user} student={account.workspace} />
+        : <TeacherReport key={account.user} teacher={account.workspace} refresh={() => setReload(value => value + 1)} />)}
+    </main>
+  );
+}

@@ -1,0 +1,113 @@
+export const form = {
+  "title": "학교생활기록부 기재 참고 자료",
+  "autonomousColumns": [
+    [
+      "임원",
+      "수련활동",
+      "문화제",
+      "전공어탐색프로그램",
+      "문학답사",
+      "법원에 가다",
+      "지리인싸이트",
+      "또래상담",
+      "강동교육벨트 학교연합 프로그램"
+    ],
+    [
+      "모의유엔",
+      "고전깊이읽기",
+      "청람관 과거제",
+      "학교홍보대사단",
+      "매쓰컨넥트",
+      "역사네컷",
+      "전공문화학술제",
+      "한영키퍼",
+      "학급특색활동(지역사회 연계 활동)"
+    ]
+  ],
+  "careerColumns": [
+    [
+      "영문학 세미나",
+      "고전기반현대사회연구",
+      "진로탐색특강",
+      "과학적 문제해결 서바이벌"
+    ],
+    [
+      "교내경영자과정",
+      "데이터분석&코딩",
+      "진로심화스터디"
+    ]
+  ],
+  "sections": [
+    "자율 (500자)",
+    "진로 (500자)",
+    "종합 의견 (300자)",
+    "기타"
+  ],
+  "autonomousPrompts": [
+    "참여한 항목에 √ 하고, 우선 적으로 적을 것 순서대로 ①,①,③ 기재",
+    "# 우선적으로 기재되었으면 하는 프로그램과 관련하여 구체적 활동 내용을 기재하세요."
+  ],
+  "careerPrompts": [
+    "참여한 진로활동에 체크하세요.",
+    "덧붙이고 싶은 내용이 있으면 아래에 적으세요."
+  ],
+  "summary": [
+    "[공동체 역량] 1인 1역할:",
+    "자기평가:",
+    "잘하려고 애쓴 점:",
+    "배우거나 느낀 점:",
+    "기타 학급에 기여한 점:",
+    "[학습역량] 학습 방법적인 면에서의 경험을 통한 깨달음"
+  ],
+  "other": [
+    "자신을 적극 칭찬하기",
+    "선행이나 학급·학교 활동 중 스스로 칭찬하고 싶은 일을 구체적으로 적으세요. (예: 모둠 활동에서 의견이 엇갈렸을 때 친구들의 의견을 차례로 듣고, 모두가 동의한 부분을 정리해 활동 방향을 함께 정함)",
+    "우리 반 친구 칭찬하기",
+    "갈등을 중재해 준 일, 질문에 친절하게 답해 준 일, 양보하거나 배려한 일처럼 구체적인 사례를 떠올려 보세요.",
+    "헤어지기 전에 ‘고마움’을 꼭 전하고 싶은 친구(2명)과 이유",
+    "여러 생활 면에서 나에게 좋은 본보기가 되어주었던 친구(2명)과 이유"
+  ]
+} as const;
+
+export const textFields = {
+  priority: form.autonomousPrompts[0],
+  autonomous: form.autonomousPrompts[1],
+  career: form.careerPrompts[1],
+  role: form.summary[0],
+  effort: form.summary[2],
+  reflection: form.summary[3],
+  contribution: form.summary[4],
+  learning: form.summary[5],
+  selfPraise: form.other[1],
+  gratitude: form.other[4],
+  roleModel: form.other[5],
+} as const;
+
+export type TextField = keyof typeof textFields;
+export type ActivityField = "autonomousActivities" | "careerActivities";
+export type Answers = Partial<Record<TextField, string> & Record<ActivityField, number[]>>;
+
+export const summaryFields = ["role", "effort", "reflection", "contribution", "learning"] as const;
+export const activityOptions = {
+  autonomousActivities: form.autonomousColumns.flat(),
+  careerActivities: form.careerColumns.flat(),
+};
+
+export function count(value = "") {
+  return Array.from(value).length;
+}
+
+export function activityNames(answers: Answers, key: ActivityField) {
+  return activityOptions[key].filter((_, index) => answers[key]?.includes(index)).join(", ");
+}
+
+export function submissionIssue(answers: Answers) {
+  if (count(answers.autonomous) > 500) return "자율활동 내용을 500자 이내로 작성하세요.";
+  if (count(answers.career) > 500) return "진로활동 내용을 500자 이내로 작성하세요.";
+  if (summaryFields.reduce((sum, key) => sum + count(answers[key]), 0) > 300) {
+    return "종합 의견을 모두 합해 300자 이내로 작성하세요.";
+  }
+  if (!Object.values(answers).some(value => typeof value === "string" ? value.trim() : value.length)) {
+    return "참여 활동을 체크하거나 답변을 한 항목 이상 작성하세요.";
+  }
+}
