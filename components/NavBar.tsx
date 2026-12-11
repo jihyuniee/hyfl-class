@@ -32,7 +32,6 @@ const NAV_GROUPS = [
       { href: "/todo", label: "나의 할일 ✅" },
       { href: "/schedule", label: "일정/수행" },
       { href: "/roles", label: "1인1역할" },
-      { href: "/school-record", label: "자율·진로활동 작성하기" },
       { href: "/cleaning", label: "청소" },
       { href: "/study", label: "야자 신청" },
     ],
@@ -40,6 +39,7 @@ const NAV_GROUPS = [
   {
     label: "자율활동", emoji: "🌱",
     items: [
+      { href: "/school-record", label: "자율·진로활동 작성하기" },
       { href: "/gildong-mission", label: "길동 미션톡" },
       { href: "/habits", label: "90일 습관" },
       { href: "/research", label: "심화탐구" },
