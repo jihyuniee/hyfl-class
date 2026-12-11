@@ -67,7 +67,7 @@
 }
 
 .buttonRow button[aria-pressed="true"] { background: #234468; color: #fff; }
-.previewNotice { padding: .6rem .75rem; background: #eff4f9; border-radius: .4rem; margin: .7rem 0; }
+.testNotice { padding: .6rem .75rem; background: #eff4f9; border-radius: .4rem; margin: .7rem 0; }
 
 
 .formNav { display: flex; flex-wrap: wrap; gap: .45rem .8rem; margin-top: .85rem; }
