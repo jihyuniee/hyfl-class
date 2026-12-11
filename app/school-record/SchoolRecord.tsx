@@ -39,35 +39,6 @@ export type ReportRow = {
 };
 export type Teacher = { role: "teacher"; name: string; class_id: string; students: ReportRow[] };
 
-const exampleAnswers: Answers = {
-  autonomousActivities: [0, 5],
-  priority: "① 임원 ② 법원에 가다",
-  autonomous: "학급 회의에서 의견이 갈린 안건을 정리해 반 친구들이 각 선택의 장단점을 비교할 수 있게 했다.",
-  careerActivities: [0, 5],
-  career: "탐구 질문을 바꾸니 같은 자료에서도 다른 해석이 나올 수 있다는 점이 인상 깊었다.",
-  role: "학급 회의 기록",
-  effort: "발표가 어려운 친구의 의견도 회의 전에 받아 정리했다.",
-  reflection: "서로 다른 의견을 정확히 옮겨 적는 게 중요하다는 점을 배웠다.",
-  contribution: "결정된 사항과 다음 할 일을 학급 게시판에 정리했다.",
-  learning: "읽은 내용을 질문으로 바꿔 적으니 다음 수업에서 궁금한 점을 바로 확인할 수 있었다.",
-  selfPraise: "모둠 발표 자료의 기준이 서로 달라, 팀원들과 비교 기준을 먼저 정하고 자료를 다시 정리했다.",
-  gratitude: "예시친구에게 고마웠다. 모둠 실습에 늦게 합류한 내게 진행 상황을 차분히 설명해 주었다.",
-  roleModel: "예시친구가 발표를 앞두고 팀원의 질문을 모아 함께 연습하는 모습이 본보기가 되었다.",
-};
-const exampleTime = "2026-12-11T02:30:00.000Z";
-const exampleStudent: Student = {
-  role: "student", class_id: "예시 학급", student_number: "00001", name: "예시학생 A",
-  response: { answers: exampleAnswers, revision: 1, updated_at: exampleTime, submitted_at: null },
-};
-const exampleTeacher: Teacher = {
-  role: "teacher", class_id: "예시 학급", name: "예시 교사",
-  students: [
-    { student_number: "00001", name: "예시학생 A", status: "submitted", updated_at: exampleTime, submitted_at: exampleTime, answers: exampleAnswers },
-    { student_number: "00002", name: "예시학생 B", status: "draft", updated_at: exampleTime, submitted_at: null, answers: null },
-    { student_number: "00003", name: "예시학생 C", status: "missing", updated_at: null, submitted_at: null, answers: null },
-  ],
-};
-
 type Account =
   | { kind: "loading" | "signed-out" | "blocked" | "error" }
   | { kind: "ready"; workspace: Student | Teacher; user: string };
@@ -105,7 +76,7 @@ function Checklist({ field, columns, answers, onChange }: {
   );
 }
 
-function StudentForm({ student, preview = false }: { student: Student; preview?: boolean }) {
+function StudentForm({ student }: { student: Student }) {
   const [saved, setSaved] = useState(student.response);
   const [answers, setAnswers] = useState<Answers>(student.response?.answers ?? {});
   const [pending, setPending] = useState(false);
@@ -121,11 +92,11 @@ function StudentForm({ student, preview = false }: { student: Student; preview?:
   const sections = ["autonomous", "career", "summary", "other"] as const;
 
   useEffect(() => {
-    if (preview || !dirty || submitted) return;
+    if (!dirty || submitted) return;
     const handleUnload = (event: BeforeUnloadEvent) => event.preventDefault();
     window.addEventListener("beforeunload", handleUnload);
     return () => window.removeEventListener("beforeunload", handleUnload);
-  }, [dirty, preview, submitted]);
+  }, [dirty, submitted]);
 
   function field(key: TextField, rows = 2, limit?: number, label = textFields[key]) {
     const tooLong = Boolean(limit && count(answers[key]) > limit);
@@ -144,17 +115,6 @@ function StudentForm({ student, preview = false }: { student: Student; preview?:
     if (submit) {
       const issue = submissionIssue(answers);
       if (issue) { setError(issue); setConfirmSubmit(false); return; }
-    }
-
-    if (preview) {
-      const now = new Date().toISOString();
-      setSaved({
-        answers, revision: (saved?.revision ?? 0) + 1, updated_at: now, submitted_at: submit ? now : null,
-      });
-      setConfirmSubmit(false);
-      setError("");
-      setMessage(submit ? "예시 답변을 제출했습니다." : "예시 답변을 임시저장했습니다.");
-      return;
     }
 
     saving.current = true;
@@ -285,7 +245,7 @@ export default function SchoolRecord() {
   const [notice, setNotice] = useState("");
   const [startingLogin, setStartingLogin] = useState(false);
   const [reload, setReload] = useState(0);
-  const [previewMode, setPreviewMode] = useState<"student" | "excel" | "test" | null>(null);
+  const [showTests, setShowTests] = useState(false);
 
   useEffect(() => {
     const client = getClient();
@@ -305,7 +265,7 @@ export default function SchoolRecord() {
       lastUser = user;
       const attempt = ++version;
       clearTimeout(timer);
-      if (!session) { setPreviewMode(null); setAccount({ kind: "signed-out" }); return; }
+      if (!session) { setShowTests(false); setAccount({ kind: "signed-out" }); return; }
       setAccount({ kind: "loading" });
       // Run outside Supabase's auth callback lock.
       timer = setTimeout(async () => {
@@ -376,30 +336,21 @@ export default function SchoolRecord() {
       </div>}
       {account.kind === "ready" && (account.workspace.role === "student"
         ? <>
-            {account.workspace.is_test && <p className={styles.previewNotice}>테스트 계정으로 접속했습니다. 저장과 제출 내역은 교사 화면의 테스트 제출 현황에 표시됩니다.</p>}
+            {account.workspace.is_test && <p className={styles.testNotice}>테스트 계정으로 접속했습니다. 저장과 제출 내역은 교사 화면의 테스트 제출 현황에 표시됩니다.</p>}
             <StudentForm key={account.user} student={account.workspace} />
           </>
         : <>
-            <div className={styles.buttonRow} aria-label="교사 미리보기">
-              <button type="button" className={styles.secondary} aria-pressed={previewMode === null}
-                onClick={() => setPreviewMode(null)}>우리 반 제출 현황</button>
-              <button type="button" className={styles.secondary} aria-pressed={previewMode === "student"}
-                onClick={() => setPreviewMode("student")}>학생 작성 화면 미리보기</button>
-              <button type="button" className={styles.secondary} aria-pressed={previewMode === "excel"}
-                onClick={() => setPreviewMode("excel")}>예시 엑셀 보기</button>
-              {!!testStudents.length && <button type="button" className={styles.secondary} aria-pressed={previewMode === "test"}
-                onClick={() => setPreviewMode("test")}>테스트 제출 현황</button>}
+            <div className={styles.buttonRow} aria-label="제출 현황 선택">
+              <button type="button" className={styles.secondary} aria-pressed={!showTests}
+                onClick={() => setShowTests(false)}>우리 반 제출 현황</button>
+              {!!testStudents.length && <button type="button" className={styles.secondary} aria-pressed={showTests}
+                onClick={() => setShowTests(true)}>테스트 제출 현황</button>}
             </div>
-            {(previewMode === "student" || previewMode === "excel") && <p className={styles.previewNotice}>가상 학생 자료로 보는 미리보기입니다. 입력·저장·제출은 이 화면에서만 체험할 수 있습니다.</p>}
-            {previewMode === "student"
-              ? <StudentForm student={exampleStudent} preview />
-              : previewMode === "excel"
-                ? <TeacherReport key="example" teacher={exampleTeacher} example />
-                : <TeacherReport key={previewMode === "test" ? "test" : account.user} teacher={{
-                  ...account.workspace,
-                  class_id: previewMode === "test" ? `${account.workspace.class_id} 테스트` : account.workspace.class_id,
-                  students: previewMode === "test" ? testStudents : classStudents,
-                }} refresh={() => setReload(value => value + 1)} />}
+            <TeacherReport key={showTests ? "test" : account.user} teacher={{
+              ...account.workspace,
+              class_id: showTests ? `${account.workspace.class_id} 테스트` : account.workspace.class_id,
+              students: showTests ? testStudents : classStudents,
+            }} refresh={() => setReload(value => value + 1)} />
           </>)}
     </main>
   );

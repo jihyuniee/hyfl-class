@@ -28,7 +28,7 @@ function responseEntries(answers: Answers): [string, string][] {
   ];
 }
 
-async function downloadReport(teacher: Teacher, example: boolean) {
+async function downloadReport(teacher: Teacher) {
   const { default: writeXlsxFile } = await import("write-excel-file/browser");
   const columns = ["학번", "이름", "제출 상태", "마지막 저장", "제출 시각", ...responseEntries({}).map(([label]) => label)];
   const rows = teacher.students.map(student => [
@@ -40,10 +40,10 @@ async function downloadReport(teacher: Teacher, example: boolean) {
   await writeXlsxFile([header, ...rows], {
     sheet: "제출 현황 및 답변",
     columns: columns.map((_name, index) => ({ width: index < 3 ? 13 : index < 5 ? 22 : 35 })),
-  }).toFile(`${example ? "예시_" : ""}자율-진로활동_${teacher.class_id.replace(/[^\p{L}\p{N}-]/gu, "-")}.xlsx`);
+  }).toFile(`자율-진로활동_${teacher.class_id.replace(/[^\p{L}\p{N}-]/gu, "-")}.xlsx`);
 }
 
-export function TeacherReport({ teacher, refresh, example = false }: { teacher: Teacher; refresh?: () => void; example?: boolean }) {
+export function TeacherReport({ teacher, refresh }: { teacher: Teacher; refresh: () => void }) {
   const [filter, setFilter] = useState<keyof typeof statusLabels | "all">("all");
   const [selected, setSelected] = useState<ReportRow | null>(null);
   const [downloading, setDownloading] = useState(false);
@@ -56,7 +56,7 @@ export function TeacherReport({ teacher, refresh, example = false }: { teacher: 
     setError("");
     setDownloading(true);
     try {
-      await downloadReport(teacher, example);
+      await downloadReport(teacher);
     } catch {
       setError("엑셀을 내려받지 못했습니다. 잠시 후 다시 시도하세요.");
     } finally {
@@ -79,8 +79,8 @@ export function TeacherReport({ teacher, refresh, example = false }: { teacher: 
           {Object.entries(statusLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select></label>
         <div className={styles.buttonRow}>
-          {refresh && <button type="button" className={styles.secondary} onClick={refresh}>새로고침</button>}
-          <button type="button" disabled={downloading || !teacher.students.length} onClick={() => void download()}>{example ? "예시 엑셀 내려받기" : "학급 전체 엑셀 내려받기"}</button>
+          <button type="button" className={styles.secondary} onClick={refresh}>새로고침</button>
+          <button type="button" disabled={downloading || !teacher.students.length} onClick={() => void download()}>학급 전체 엑셀 내려받기</button>
         </div>
       </div>
       {error && <p role="alert" className={styles.error}>{error}</p>}
