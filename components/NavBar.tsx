@@ -39,11 +39,11 @@ const NAV_GROUPS = [
   {
     label: "자율활동", emoji: "🌱",
     items: [
-      { href: "/school-record", label: "자율·진로활동 작성하기" },
       { href: "/gildong-mission", label: "길동 미션톡" },
       { href: "/habits", label: "90일 습관" },
       { href: "/research", label: "심화탐구" },
       { href: "/mentor", label: "멘토·멘티" },
+      { href: "/school-record", label: "자율·진로활동 작성하기" },
     ],
   },
   {
