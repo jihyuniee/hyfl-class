@@ -1,4 +1,4 @@
-@import url("https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Jua&family=Nanum+Pen+Script&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap");
 
 .winter {
   --pine: #0d3b2d;
@@ -226,17 +226,95 @@
 .cards article p, .answer p { white-space: pre-wrap; overflow-wrap: anywhere; }
 .cards h3 { font-size: 1.0625rem; font-weight: 800; }
 .answer { margin-top: 12px; }
-.wall .cards article {
-  border: 0;
-  border-radius: 5px;
-  padding: 15px 16px;
-  min-height: 108px;
-  box-shadow: 0 3px 7px #5b3e2d27, inset 0 0 0 4px #fffaf0;
-  background-image: repeating-linear-gradient(120deg, #a5273a 0 8px, #fffaf0 8px 16px, #28614b 16px 24px, #fffaf0 24px 32px);
-  background-size: 100% 4px;
-  background-repeat: no-repeat;
+.pinboard {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 275px), 1fr));
+  align-items: start;
+  gap: clamp(18px, 3vw, 32px);
+  min-height: 154px;
+  margin-top: 14px;
+  padding: clamp(21px, 3.4vw, 41px);
+  background:
+    radial-gradient(ellipse at 70% 10%, #32614e, transparent 70%),
+    repeating-linear-gradient(135deg, #fff1 0 1px, transparent 1px 5px),
+    #143a2c;
+  border: 5px solid #95644b;
+  border-radius: 15px;
+  box-shadow: inset 0 2px 10px #091c147d;
 }
-.wall .cards article strong { color: #932f3c; }
+.pinboard .emptyBoard {
+  grid-column: 1 / -1;
+  align-self: center;
+  justify-self: center;
+  color: #fff1d2;
+  text-align: center;
+}
+.sticky {
+  --note: #ffe3a3;
+  --fold: #e6bd68;
+  --tape: #fcf0c9bb;
+  --stamp: #872c3f;
+  position: relative;
+  min-width: 0;
+  min-height: 158px;
+  padding: 24px 16px 18px;
+  isolation: isolate;
+  background: linear-gradient(151deg, #fff6, transparent 54%), var(--note);
+  color: #26352b;
+  border-radius: 2px 3px 12px 2px;
+  box-shadow: 0 8px 13px #07181078;
+  transform: rotate(-1.6deg);
+}
+.sticky:nth-child(even) { transform: rotate(1.4deg); }
+.sticky:nth-child(3n) { transform: rotate(-.35deg); }
+.sticky[data-tone="rose"] { --note: #f8c9c5; --fold: #d98c89; --tape: #ffeac7c9; }
+.sticky[data-tone="sage"] { --note: #d9ecc6; --fold: #9fbb89; --tape: #f5d9bbcc; --stamp: #3a6047; }
+.sticky[data-tone="cream"] { --note: #ffedcf; --fold: #dec093; --tape: #f0ac9dbf; --stamp: #376254; }
+.sticky::before {
+  position: absolute;
+  content: "";
+  width: 66px;
+  height: 22px;
+  left: calc(50% - 33px);
+  top: -10px;
+  transform: rotate(6deg);
+  background: repeating-linear-gradient(135deg, transparent 0 6px, #fff4 6px 10px), var(--tape);
+  box-shadow: 0 2px 2px #1a1a171c;
+  clip-path: polygon(0 0, 100% 0, 96% 27%, 100% 46%, 96% 66%, 100% 100%, 0 100%, 4% 73%, 0 47%, 4% 24%);
+}
+.sticky::after {
+  position: absolute;
+  content: "";
+  right: 0;
+  bottom: 0;
+  width: 19px;
+  height: 19px;
+  background: linear-gradient(135deg, var(--fold) 0 50%, transparent 51%);
+  border-radius: 0 0 11px;
+}
+.sticker {
+  position: absolute;
+  right: 10px;
+  top: 12px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--stamp);
+  color: #fff5dc;
+  box-shadow: 0 1px 2px #0004;
+  transform: rotate(12deg);
+}
+.sticky h3, .sticky p { font-family: "Nanum Pen Script", "Gowun Batang", "Noto Sans KR", cursive; }
+.sticky h3 { color: var(--stamp); margin: 0 31px 0 0; font-size: 1.56rem; line-height: 1.1; }
+.sticky p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: clamp(1.45rem, 2.1vw, 1.78rem);
+  line-height: 1.17;
+  margin: .34em 0 0;
+}
 .form { display: grid; gap: 10px; margin: 1rem 0; }
 .form button { justify-self: start; }
 .winter :is(textarea, select) { display: block; width: 100%; color: var(--ink); background: #fffaf0; border: 1px solid #a28d73; border-radius: 10px; padding: 9px; margin: .3em 0; }

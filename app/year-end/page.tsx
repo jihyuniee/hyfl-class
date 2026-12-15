@@ -27,6 +27,13 @@ const snowflakes = Array.from({ length: 38 }, (_, index) => ({
 
 type Post = { topic: string; note: string };
 
+const noteDecoration: Record<string, { tone: string; sticker: string }> = {
+  "기억나는 순간": { tone: "gold", sticker: "✦" },
+  "감사한 일": { tone: "rose", sticker: "♥" },
+  "3학년의 결심": { tone: "sage", sticker: "★" },
+  "친구들에게 남기는 말": { tone: "cream", sticker: "❄" },
+};
+
 export default function YearEndPage() {
   const [stage, setStage] = useState(0);
   const [showRules, setShowRules] = useState(false);
@@ -150,9 +157,17 @@ export default function YearEndPage() {
           <button className={styles.red}>엽서 붙이기</button>
         </form>
         <p role="status">{message}</p>
-        <div className={styles.cards}>{posts.map((entry, i) => (
-          <article key={i}><strong>{entry.topic}</strong><p>{entry.note}</p></article>
-        ))}</div>
+        <div className={styles.pinboard} aria-label="붙인 엽서">
+          {posts.length === 0 && <p className={styles.emptyBoard}>우리 반 첫 번째 엽서를 붙여 보세요.</p>}
+          {posts.map((entry, index) => {
+            const decoration = noteDecoration[entry.topic] ?? noteDecoration["친구들에게 남기는 말"];
+            return <article key={index} className={styles.sticky} data-tone={decoration.tone}>
+              <span className={styles.sticker} aria-hidden="true">{decoration.sticker}</span>
+              <h3>{entry.topic}</h3>
+              <p>{entry.note}</p>
+            </article>;
+          })}
+        </div>
       </section>
       <details className={styles.paper}>
         <summary>진행용 도구</summary>
