@@ -1,13 +1,12 @@
 "use client";
 
-import Image from "next/image";
 import { useEffect, useState, type FormEvent } from "react";
 import styles from "./winter.module.css";
 
 const stages = [
-  { name: "추리", time: "0–10분", title: "비밀 규칙 찾기", icon: "✦" },
-  { name: "회고", time: "10–17분", title: "올해의 세 가지", icon: "❄" },
-  { name: "나눔", time: "17–30분", title: "동그랗게 모이기", icon: "♡" },
+  { name: "추리", time: "0–10분", title: "비밀 규칙 찾기", art: "gift" },
+  { name: "회고", time: "10–17분", title: "올해의 세 가지", art: "letters" },
+  { name: "나눔", time: "17–30분", title: "동그랗게 모이기", art: "globe" },
 ];
 
 const prompts = [
@@ -78,7 +77,7 @@ export default function YearEndPage() {
     <div className={styles.winter}>
       <header className={styles.hero}>
         <div>
-          <p className={styles.label}>2학년 2반 · 연말 학급 활동</p>
+          <p className={styles.label}>2학년 2반의 크리스마스</p>
           <h1>우리 반의 겨울</h1>
           <p>비밀 규칙을 찾고, 함께 보낸 한 해를 돌아봐요.</p>
           <div className={styles.timer}>
@@ -91,24 +90,34 @@ export default function YearEndPage() {
                 setEndsAt(Date.now() + seconds * 1000);
               }
             }}>{endsAt !== null ? "일시정지" : seconds === 1800 ? "30분 시작" : "계속하기"}</button>
-            <button type="button" onClick={() => { setEndsAt(null); setSeconds(1800); }}>초기화</button>
+            <button type="button" className={styles.reset} onClick={() => { setEndsAt(null); setSeconds(1800); }}>초기화</button>
           </div>
         </div>
         <div aria-hidden="true" className={styles.treeScene}>
-          <Image src="/year-end-tree.webp" alt="" width={400} height={600} priority className={styles.tree} />
-          <span>✦</span><span>✧</span><span>✦</span><span>✧</span><span>✦</span><span>✧</span>
+          <div className={styles.art} data-art="tree" />
+          <span>✦</span><span>✧</span><span>✦</span><span>✧</span><span>✦</span><span>✧</span><span>✦</span><span>✧</span>
         </div>
       </header>
       <nav className={styles.stages} aria-label="연말 활동 단계">
         {stages.map((item, index) => (
-          <button type="button" key={item.name} aria-pressed={stage === index} onClick={() => setStage(index)}>
-            <span aria-hidden="true" className={styles.symbol}>{item.icon}</span>
-            <small>{item.name} · {item.time}</small>
-            <strong>{item.title}</strong>
+          <button type="button" key={item.name} data-card={item.art} aria-pressed={stage === index} aria-controls="winter-activity" onClick={() => {
+            setStage(index);
+            const panel = document.getElementById("winter-activity");
+            const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+            panel?.focus({ preventScroll: true });
+            panel?.scrollIntoView({ behavior: reduced ? "instant" : "smooth", block: "start" });
+          }}>
+            <span className={styles.stageText}>
+              <small>{item.name} · {item.time}</small>
+              <strong>{item.title}</strong>
+              <span aria-hidden="true" className={styles.openMark}>열기 ↗</span>
+            </span>
+            <span aria-hidden="true" className={styles.art} data-art={item.art} />
           </button>
         ))}
       </nav>
-      <section className={styles.paper} aria-labelledby="activity-heading">
+      <section id="winter-activity" className={styles.paper} aria-labelledby="activity-heading" tabIndex={-1}>
+        <div key={stage} className={styles.unwrapped}>
         <h2 id="activity-heading">{stages[stage].title}</h2>
         {stage === 0 && <>
           <p>다현이와 인아가 진행합니다. 네 사람이 공유하는 비밀 규칙의 신호와 행동을 찾아보세요.</p>
@@ -133,8 +142,9 @@ export default function YearEndPage() {
           <p><strong>17–26분</strong> · 동그랗게 앉아요. 다현이와 인아가 먼저 말하고, 모두 한 사람당 20초 정도로 나누고 싶은 이야기나 고민 하나를 나눠요. 패스해도 괜찮아요.</p>
           <p><strong>26–30분</strong> · 원하는 친구 2~3명이 3학년 결심 하나를 발표하고, 담벼락에 붙은 엽서 몇 장을 함께 읽어요.</p>
         </>}
+        </div>
       </section>
-      <section className={styles.paper} aria-labelledby="wall-heading">
+      <section className={`${styles.paper} ${styles.wall}`} aria-labelledby="wall-heading">
         <h2 id="wall-heading">우리 반 엽서 담벼락</h2>
         <p>함께 읽어도 좋은 한 줄만 남겨요. 엽서는 이 기기의 브라우저에만 저장돼요.</p>
         <form onSubmit={postNote} className={styles.form}>
