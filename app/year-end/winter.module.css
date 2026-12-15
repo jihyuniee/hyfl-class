@@ -375,3 +375,5 @@
 
 .shareChoice { display: flex; gap: 7px; align-items: center; margin: 0 0 10px; font-size: .88rem; }
 .winter .shareChoice input { display: inline-block; width: auto; margin: 0; accent-color: #174534; }
+
+.postcardAuthor { margin-top: 10px; text-align: right; font-size: .86rem; font-weight: 700; }

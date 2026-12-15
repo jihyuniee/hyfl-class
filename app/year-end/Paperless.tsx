@@ -11,7 +11,7 @@ const topics = [
   { title: "친구들에게 남기고 싶은 말", slots: [12] },
 ];
 
-export type Postcard = { id: string; topic: string; note: string };
+export type Postcard = { id: string; topic: string; note: string; author_name?: string | null };
 
 type ReflectionRecord = { name: string; answers: string[] | null; shared: number[] };
 type ReflectionDatabase = { public: {
@@ -20,7 +20,7 @@ type ReflectionDatabase = { public: {
   Functions: {
     year_end_guest_wall: { Args: { p_token: string; p_id?: string; p_topic?: string; p_note?: string }; Returns: Postcard[] | null };
     year_end_postcards: { Args: Record<never, never>; Returns: Postcard[] | null };
-    year_end_update_reflection: { Args: { p_answers: string[]; p_shared: number[] }; Returns: ReflectionRecord };
+    year_end_update_named_reflection: { Args: { p_answers: string[]; p_shared: number[] }; Returns: ReflectionRecord };
     year_end_reflection_editor: { Args: Record<never, never>; Returns: ReflectionRecord | null };
   };
 } };
@@ -134,7 +134,7 @@ export function Reflection() {
     setBusy(true);
     setMessage("");
     try {
-      const { data, error } = await getReflectionClient().rpc("year_end_update_reflection", { p_answers: answers, p_shared: selected });
+      const { data, error } = await getReflectionClient().rpc("year_end_update_named_reflection", { p_answers: answers, p_shared: selected });
       if (error?.code === "40001") {
         setMessage("이미 제출한 회고가 있어요. 페이지를 새로 열면 제출한 내용을 확인할 수 있어요.");
       } else if (error) {
@@ -160,7 +160,7 @@ export function Reflection() {
 
   return <section className={styles.workspace}>
     <h3>회고를 적고, 함께 읽을 문장을 골라요</h3>
-    <p>작성한 칸만 먼저 저장할 수 있어요. 담벼락에 붙일 문장을 체크하고 저장하세요. 공개한 문장을 수정하면 엽서도 바뀌고, 체크를 풀고 저장하면 담벼락에서 내려가요.</p>
+    <p>작성한 칸만 먼저 저장할 수 있어요. 담벼락에 붙일 문장을 체크하고 저장하면 학급 담벼락에 등록된 이름과 함께 보여요. 공개한 문장을 수정하면 엽서도 바뀌고, 체크를 풀고 저장하면 담벼락에서 내려가요.</p>
     {account === "loading" && <p role="status">회고를 불러오고 있어요.</p>}
     {account === "signed-out" && <button type="button" disabled={busy} onClick={login}>학교 Google 계정으로 로그인</button>}
     {account === "blocked" && <p>회고에 참여하려면 등록된 학교 계정으로 로그인해 주세요.</p>}
