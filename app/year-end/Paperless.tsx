@@ -43,6 +43,7 @@ export function Reflection() {
   const [selected, setSelected] = useState<number[]>([]);
   const [legacy, setLegacy] = useState<string[] | null>(null);
   const completed = values.filter(value => value.trim()).length;
+  const hasEmptyShare = selected.some((slot) => !values[slot - 3]?.trim());
 
   useEffect(() => {
     try {
@@ -121,8 +122,8 @@ export function Reflection() {
     event.preventDefault();
     if (busy || typeof account === "string") return;
     const answers = values.map(value => value.trim());
-    if (!answers.every(Boolean)) {
-      setMessage("10칸을 모두 채워 주세요.");
+    if (!answers.some(Boolean) || hasEmptyShare) {
+      setMessage("작성한 내용이 있어야 저장할 수 있어요. 담벼락에는 내용이 있는 칸만 선택해 주세요.");
       return;
     }
     setBusy(true);
@@ -154,7 +155,7 @@ export function Reflection() {
 
   return <section className={styles.workspace}>
     <h3>회고를 적고, 함께 읽을 문장을 골라요</h3>
-    <p>회고는 내 학교 계정에 저장돼요. 담벼락에 붙일 문장을 체크하고 저장하세요. 공개한 문장을 수정하면 엽서도 바뀌고, 체크를 풀고 저장하면 담벼락에서 내려가요.</p>
+    <p>작성한 칸만 먼저 저장할 수 있어요. 담벼락에 붙일 문장을 체크하고 저장하세요. 공개한 문장을 수정하면 엽서도 바뀌고, 체크를 풀고 저장하면 담벼락에서 내려가요.</p>
     {account === "loading" && <p role="status">회고를 불러오고 있어요.</p>}
     {account === "signed-out" && <button type="button" disabled={busy} onClick={login}>학교 Google 계정으로 로그인</button>}
     {account === "blocked" && <p>회고에 참여하려면 등록된 학교 계정으로 로그인해 주세요.</p>}
@@ -174,12 +175,12 @@ export function Reflection() {
           const index = slot - 3;
           return <div key={j}>
             <label>{topic.slots.length === 1 ? "한 문장" : `${j + 1}번째 생각`}
-              <input required maxLength={200} readOnly={busy} value={values[index]}
+              <input maxLength={200} readOnly={busy} value={values[index]}
                 onChange={event => setValues(previous => previous.map((value, position) =>
                   position === index ? event.target.value : value))} />
             </label>
             <label className={styles.shareChoice}>
-              <input type="checkbox" disabled={busy} checked={selected.includes(slot)}
+              <input type="checkbox" disabled={busy || (!values[index].trim() && !selected.includes(slot))} checked={selected.includes(slot)}
                 onChange={event => setSelected(event.target.checked ? [...selected, slot] : selected.filter((item) => item !== slot))} />
               {account.shared.includes(slot) ? "담벼락에 붙어 있어요" : "담벼락에 붙이기"}
             </label>
@@ -187,7 +188,7 @@ export function Reflection() {
         })}
       </article>)}</div>
       <p role="status">{`${completed} / 10칸 작성`} · 엽서 {selected.length}개 선택</p>
-      <button type="submit" className={styles.red} disabled={busy || completed !== 10}>
+      <button type="submit" className={styles.red} disabled={busy || completed === 0 || hasEmptyShare}>
         {busy ? "저장하는 중…" : account.answers ? "수정 저장하기" : selected.length ? "회고 저장하고 선택한 문장 붙이기" : "회고 저장하기"}
       </button>
     </form>}
