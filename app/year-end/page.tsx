@@ -13,9 +13,15 @@ const stages = [
 ];
 
 const classmates = STUDENTS.filter((student) => student.no.startsWith("202"));
+const teacherNames = [
+  "신동명", "이재호", "박의경", "구미연", "노재호", "신수진", "유지민", "김진아",
+  "김담이", "조홍매", "김영은", "표은식", "강민지", "류찬근", "이영훈", "크래그",
+  "최규동", "이수영", "김민진", "정규성", "이채린", "이지현",
+];
+const cardNames = [...new Set([...classmates.map(({ name }) => name), ...teacherNames])];
 const seatNo = (id: string) => Number(id.slice(-2));
 
-type Round = { majority: string; minority: string; different: string[] };
+type Round = { majority: string; minority: string; cards: Record<string, string> };
 
 function pickTwo<T>(items: T[]) {
   const [a, b] = crypto.getRandomValues(new Uint32Array(2));
@@ -43,6 +49,8 @@ export default function YearEndPage() {
   const [stage, setStage] = useState(0);
   const [guestToken, setGuestToken] = useState<string | null>(null);
   const [round, setRound] = useState<Round | null>(null);
+  const [absent, setAbsent] = useState("");
+  const [roundMessage, setRoundMessage] = useState("");
   const [active, setActive] = useState<string | null>(null);
   const [opened, setOpened] = useState<string[]>([]);
   const [guesses, setGuesses] = useState(["", ""]);
@@ -60,13 +68,30 @@ export default function YearEndPage() {
 
   function start() {
     if (round && !window.confirm("열어 본 카드와 추리 결과를 지우고 새 판을 시작할까요?")) return;
-    const [majority, minority] = pickTwo(classmates);
-    setRound({ majority: majority.name, minority: minority.name, different: pickTwo(classmates).map((student) => student.no) });
+    const excluded = absent.trim() ? absent.trim().split(/[,\s]+/).map(Number) : [];
+    if (excluded.some((number) => !classmates.some(({ no }) => seatNo(no) === number))) {
+      setRoundMessage("빠지는 학생 번호를 1~23 사이로 입력해 주세요.");
+      return;
+    }
+    const players = classmates.filter(({ no }) => !excluded.includes(seatNo(no)));
+    if (players.length < 5) {
+      setRoundMessage("다른 이름 카드 두 장을 포함해 플레이하려면 다섯 명 이상이 필요해요.");
+      return;
+    }
+    const [majority, minority] = pickTwo(cardNames);
+    const different = pickTwo(players);
+    setRound({ majority, minority, cards: Object.fromEntries(players.map((player) => [
+      player.no, different.includes(player) ? minority : majority,
+    ])) });
+    setRoundMessage("");
     setOpened([]);
     setActive(null);
     setGuesses(["", ""]);
     setResult(false);
   }
+
+  const players = round ? classmates.filter(({ no }) => Object.hasOwn(round.cards, no)) : classmates;
+  const different = round ? players.filter(({ no }) => round.cards[no] === round.minority).map(({ no }) => no) : [];
 
   return (
     <div className={styles.winter}>
@@ -74,7 +99,7 @@ export default function YearEndPage() {
         <div>
           <p className={styles.label}>2학년 2반의 크리스마스</p>
           <h1>우리 반의 겨울</h1>
-          <p>30분 동안 한 해를 돌아보며, 우리 반 이름이 다른 두 사람을 찾아요.</p>
+          <p>30분 동안 한 해를 돌아보며, 다른 이름 카드를 받은 두 사람을 찾아요.</p>
         </div>
         <div aria-hidden="true" className={styles.treeScene}>
           <div className={styles.art} data-art="tree" />
@@ -109,18 +134,22 @@ export default function YearEndPage() {
         <div key={stage} className={styles.unwrapped}>
         <h2 id="activity-heading">{stages[stage].title}</h2>
         {stage === 0 && <>
-          <p>23개의 카드 중 21장에는 같은 우리 반 친구 이름이, 2장에는 다른 친구 이름이 들어 있어요. 자기 카드가 다수 쪽인지 소수 쪽인지는 알려주지 않아요.</p>
-          {!round ? <button type="button" className={styles.red} onClick={start}>우리 반 이름으로 비밀 카드 섞기</button> : <>
-            <p>전자칠판 공유를 잠시 끄고, 기기 한 대에서 자기 번호를 눌러요. 이름을 기억한 뒤 꼭 가리고 다음 친구에게 넘겨요. <strong>{opened.length}/{classmates.length}명 확인</strong></p>
+          <p>카드에는 우리 반 친구 또는 교과 선생님의 이름이 들어 있어요. 딱 두 장만 나머지와 다른 이름을 받아요. 자기 카드가 다수 쪽인지 소수 쪽인지는 알려주지 않아요.</p>
+          {roundMessage && <p role="alert">{roundMessage}</p>}
+          {!round ? <>
+            <label>오늘 카드 확인을 못 하는 학생 번호<input value={absent} onChange={(event) => setAbsent(event.target.value)} placeholder="예: 3, 7 · 모두 참여하면 비워 두세요" /></label>
+            <button type="button" className={styles.red} onClick={start}>비밀 카드 섞기</button>
+          </> : <>
+            <p>전자칠판 공유를 잠시 끄고, 기기 한 대에서 자기 번호를 눌러요. 이름을 기억한 뒤 꼭 가리고 다음 친구에게 넘겨요. <strong>{opened.length}/{players.length}명 확인</strong></p>
             {active ? <div className={styles.privateCard} key={active}>
               <p>{seatNo(active)}번의 비밀 카드</p>
-              <strong>{round.different.includes(active) ? round.minority : round.majority}</strong>
+              <strong>{round.cards[active]}</strong>
               <button type="button" className={styles.red} onClick={() => {
-                setOpened([...opened, active]);
+                setOpened((previous) => previous.includes(active) ? previous : [...previous, active]);
                 setActive(null);
               }}>이름 가리고 다음 사람에게</button>
             </div> : <div className={styles.numberCards} aria-label="자기 번호 카드">
-              {classmates.map(({ no, name }) => <button key={no} type="button" disabled={opened.includes(no) || result} onClick={() => setActive(no)}>
+              {players.map(({ no, name }) => <button key={no} type="button" disabled={opened.includes(no) || result} onClick={() => setActive(no)}>
                 {seatNo(no)}번 {name}{opened.includes(no) && <span>확인</span>}
               </button>)}
             </div>}
@@ -138,17 +167,18 @@ export default function YearEndPage() {
           <p><strong>23–28분 · 최종 추리</strong>　서로 다른 친구를 설명하는 것 같았던 힌트 두 개를 찾아요. 모둠에서 비교한 뒤, 반 전체가 의심하는 번호 두 개를 정해 입력해요.</p>
           {round ? result ? <div className={styles.privateCard}>
             <h3>서로 다른 이름은 무엇이었을까요?</h3>
-            <p><strong>{round.majority}</strong> 21장 · <strong>{round.minority}</strong> 2장</p>
-            <p>다른 이름을 받은 번호는 <strong>{round.different.map(seatNo).sort((a, b) => a - b).join("번, ")}번</strong></p>
-            <p>반의 최종 지목은 {guesses.filter((id) => round.different.includes(id)).length}명 적중!</p>
-          </div> : <form className={styles.form} onSubmit={(event) => { event.preventDefault(); setResult(true); }}>
+            <p><strong>{round.majority}</strong> {players.length - different.length}장 · <strong>{round.minority}</strong> 2장</p>
+            <p>다른 이름을 받은 번호는 <strong>{different.map(seatNo).sort((a, b) => a - b).join("번, ")}번</strong></p>
+            <p>반의 최종 지목은 {guesses.filter((id) => different.includes(id)).length}명 적중!</p>
+          </div> : <form className={styles.form} onSubmit={(event) => { event.preventDefault(); if (opened.length === players.length && guesses.every(Boolean)) setResult(true); }}>
             <div className={styles.numberGuesses}>{guesses.map((guess, i) => <label key={i}>후보 {i + 1}
               <select value={guess} required onChange={(event) => setGuesses(guesses.map((value, j) => i === j ? event.target.value : value))}>
                 <option value="">번호 선택</option>
-                {classmates.filter(({ no }) => no !== guesses[1 - i]).map(({ no, name }) => <option key={no} value={no}>{seatNo(no)}번 {name}</option>)}
+                {players.filter(({ no }) => no !== guesses[1 - i]).map(({ no, name }) => <option key={no} value={no}>{seatNo(no)}번 {name}</option>)}
               </select>
             </label>)}</div>
-            <button className={styles.red} disabled={!guesses.every(Boolean)}>두 번호로 확정하고 정답 공개</button>
+            {opened.length < players.length && <p>아직 카드 {players.length - opened.length}장이 남아 있어요. 첫 번째 단계에서 확인해 주세요.</p>}
+            <button className={styles.red} disabled={opened.length !== players.length || !guesses.every(Boolean)}>두 번호로 확정하고 정답 공개</button>
           </form> : <p>첫 번째 카드에서 판을 시작하면 후보 번호를 고를 수 있어요.</p>}
           <p><strong>28–30분 · 마무리</strong>　정체가 갈린 힌트 하나를 다시 들어 보고, 3학년 결심이나 담벼락 엽서 한두 줄을 읽은 뒤 학생 진행으로 넘겨요.</p>
           {result && <button type="button" onClick={() => { if (window.confirm("이번 판의 카드와 결과를 닫을까요?")) { setRound(null); setResult(false); setStage(0); } }}>게임 마치기</button>}

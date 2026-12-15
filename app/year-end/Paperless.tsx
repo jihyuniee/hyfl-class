@@ -152,11 +152,11 @@ export function Reflection() {
     <p>12칸의 회고는 내 학교 계정에 저장돼요. 담벼락에 붙이고 싶은 문장에만 체크해 주세요.</p>
     {account === "loading" && <p role="status">회고를 불러오고 있어요.</p>}
     {account === "signed-out" && <button type="button" disabled={busy} onClick={login}>학교 Google 계정으로 로그인</button>}
-    {account === "blocked" && <p>회고에 참여하려면 등록된 학생 계정으로 로그인해 주세요.</p>}
+    {account === "blocked" && <p>회고에 참여하려면 등록된 학교 계정으로 로그인해 주세요.</p>}
     {account === "error" && <button type="button" onClick={() => setReload(count => count + 1)}>회고를 불러오지 못했어요 · 다시 시도</button>}
     {account !== "signed-out" && account !== "loading" && <button type="button" disabled={busy} onClick={logout}>로그아웃</button>}
     {typeof account !== "string" && <form onSubmit={submit}>
-      <p>{account.name} 학생</p>
+      <p>{account.name} 님</p>
       {legacy && !account.answers && values.every((value) => !value) &&
         <button type="button" onClick={() => setValues(legacy)}>이 기기에 써 둔 내 회고 가져오기</button>}
       <div className={styles.cards}>{topics.map((topic, i) => <article key={topic}>
