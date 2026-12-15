@@ -7,6 +7,7 @@ import styles from "./winter.module.css";
 const decorations = {
   "기억나는 순간": { tone: "gold", sticker: "✦" },
   "감사한 일": { tone: "rose", sticker: "♥" },
+  "힘들었던 순간": { tone: "cream", sticker: "✦" },
   "3학년의 결심": { tone: "sage", sticker: "★" },
   "친구들에게 남기는 말": { tone: "cream", sticker: "❄" },
 };
@@ -20,7 +21,7 @@ export function PostcardWall({ guestToken }: { guestToken: string | null }) {
   const [status, setStatus] = useState<Status>("loading");
   const [posts, setPosts] = useState<Postcard[]>([]);
   const [reload, setReload] = useState(0);
-  const [draft, setDraft] = useState({ topic: "기억나는 순간", note: "" });
+  const [draft, setDraft] = useState({ topic: "감사한 일", note: "" });
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const wall = useRef<HTMLElement>(null);
@@ -136,7 +137,7 @@ export function PostcardWall({ guestToken }: { guestToken: string | null }) {
     {status === "ready" && <>
       {guestToken && <form className={styles.form} onSubmit={submitGuest}>
         <label>주제<select value={draft.topic} disabled={busy} onChange={(event) => setDraft({ ...draft, topic: event.target.value })}>
-          {Object.keys(decorations).map((topic) => <option key={topic} value={topic}>{topicLabel(topic)}</option>)}
+          {Object.keys(decorations).filter((topic) => topic !== "기억나는 순간").map((topic) => <option key={topic} value={topic}>{topicLabel(topic)}</option>)}
         </select></label>
         <label>엽서 한 줄<textarea value={draft.note} disabled={busy} required maxLength={240} rows={2}
           placeholder="함께 읽고 싶은 문장을 남겨 주세요." onChange={(event) => setDraft({ ...draft, note: event.target.value })} /></label>
