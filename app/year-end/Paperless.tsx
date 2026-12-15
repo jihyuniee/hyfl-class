@@ -44,6 +44,11 @@ export function Reflection() {
   const [legacy, setLegacy] = useState<string[] | null>(null);
   const completed = values.filter(value => value.trim()).length;
   const hasEmptyShare = selected.some((slot) => !values[slot - 3]?.trim());
+  const hasChanges = typeof account !== "string" && (
+    values.some((value, index) => value.trim() !== (account.answers?.[index + 3] ?? "")) ||
+    selected.length !== account.shared.length ||
+    selected.some((slot) => !account.shared.includes(slot))
+  );
 
   useEffect(() => {
     try {
@@ -120,7 +125,7 @@ export function Reflection() {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || typeof account === "string") return;
+    if (busy || typeof account === "string" || !hasChanges) return;
     const answers = values.map(value => value.trim());
     if (!answers.some(Boolean) || hasEmptyShare) {
       setMessage("작성한 내용이 있어야 저장할 수 있어요. 담벼락에는 내용이 있는 칸만 선택해 주세요.");
@@ -187,8 +192,8 @@ export function Reflection() {
           </div>;
         })}
       </article>)}</div>
-      <p role="status">{`${completed} / 10칸 작성`} · 엽서 {selected.length}개 선택</p>
-      <button type="submit" className={styles.red} disabled={busy || completed === 0 || hasEmptyShare}>
+      <p role="status">{`${completed} / 10칸 작성`} · 엽서 {selected.length}개 선택{hasEmptyShare ? " · 내용이 비어 있는 엽서는 체크를 풀어 주세요." : hasChanges ? " · 저장할 변경 사항이 있어요." : ""}</p>
+      <button type="submit" className={styles.red} disabled={busy || !hasChanges || completed === 0 || hasEmptyShare}>
         {busy ? "저장하는 중…" : account.answers ? "수정 저장하기" : selected.length ? "회고 저장하고 선택한 문장 붙이기" : "회고 저장하기"}
       </button>
     </form>}
