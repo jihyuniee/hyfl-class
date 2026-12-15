@@ -60,6 +60,66 @@
   position: relative;
   justify-self: center;
 }
+.treeScene::before {
+  content: "";
+  position: absolute;
+  inset: -8% -9% -5%;
+  background:
+    radial-gradient(ellipse at 52% 42%, #ffd37b84, #f5b76732 39%, transparent 70%),
+    radial-gradient(ellipse at 51% 85%, #ffc66aa1, transparent 51%);
+  transform-origin: 50% 74%;
+  animation: tree-light 6.5s ease-in-out infinite alternate;
+  pointer-events: none;
+}
+.treeScene::after {
+  content: "";
+  position: absolute;
+  inset: -2% 0 9%;
+  background: conic-gradient(from 142deg at 50% 0%, transparent, #ffdf873e 12deg, #fff3c31f 38deg, transparent 63deg);
+  mask-image: radial-gradient(ellipse at 49% 31%, #000 5%, transparent 70%);
+  mix-blend-mode: screen;
+  pointer-events: none;
+  animation: tree-light 8s ease-in-out -3s infinite alternate;
+}
+@keyframes tree-light {
+  from { opacity: .4; transform: rotate(-4deg) scale(.94); }
+  to { opacity: .95; transform: rotate(4deg) scale(1.08); }
+}
+.snowfall {
+  position: absolute;
+  inset: -6% -9% -4%;
+  overflow: hidden;
+  pointer-events: none;
+  mask-image: linear-gradient(transparent, #000 12% 86%, transparent);
+}
+.snowfall span {
+  position: absolute;
+  top: 0;
+  left: var(--left);
+  width: var(--size);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  color: #fff9e9;
+  border-radius: 50%;
+  background: #fff7e2;
+  box-shadow: 0 0 7px #ffedc18c;
+  animation: snowfall var(--duration) var(--delay) linear infinite;
+  will-change: transform;
+}
+.snowfall span:not(:empty) {
+  width: auto;
+  background: transparent;
+  box-shadow: none;
+  font-size: max(.75rem, calc(var(--size) * 1.85));
+  line-height: 1;
+}
+@keyframes snowfall {
+  0% { transform: translate3d(0, -25px, 0) rotate(0deg); opacity: 0; }
+  12% { opacity: .92; }
+  74% { opacity: .77; }
+  100% { transform: translate3d(var(--drift), clamp(280px, 60svh, 620px), 0) rotate(150deg); opacity: 0; }
+}
 .art {
   display: block;
   background-image: url("/year-end-christmas.webp");
@@ -204,5 +264,7 @@
 @media (prefers-reduced-motion: reduce) {
   .sparkles span, .unwrapped { animation: none; }
   .sparkles span { opacity: .65; transform: translate(-50%, -50%); }
+  .treeScene::before, .treeScene::after { animation: none; opacity: .55; }
+  .snowfall { display: none; }
   .stages :is(button, .art) { transition: none; }
 }

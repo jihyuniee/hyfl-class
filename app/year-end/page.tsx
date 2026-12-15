@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type CSSProperties, type FormEvent } from "react";
 import styles from "./winter.module.css";
 
 const stages = [
@@ -15,6 +15,14 @@ const prompts = [
   ["가장 힘들었던 순간", "그때 나에게 힘이 된 것은 무엇이었나요?"],
   ["3학년이 되는 내 결심", "언제, 무엇을 해 보고 싶은가요?"],
 ];
+
+const snowflakes = Array.from({ length: 38 }, (_, index) => ({
+  "--left": `${(index * 37) % 100}%`,
+  "--size": `${3 + (index * 13) % 7}px`,
+  "--duration": `${6 + (index * 7) % 10}s`,
+  "--delay": `-${(index * 47) % 96 / 10}s`,
+  "--drift": `${index % 2 === 0 ? 42 : -34}px`,
+}) as CSSProperties);
 
 type Post = { topic: string; note: string };
 
@@ -71,6 +79,9 @@ export default function YearEndPage() {
           <div className={styles.art} data-art="tree" />
           <div className={styles.sparkles}>
             {Array.from({ length: 16 }, (_, index) => <span key={index} />)}
+          </div>
+          <div className={styles.snowfall}>
+            {snowflakes.map((style, index) => <span key={index} style={style}>{index % 7 === 0 ? "❄" : ""}</span>)}
           </div>
         </div>
       </header>
