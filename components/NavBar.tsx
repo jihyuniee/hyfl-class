@@ -29,6 +29,7 @@ const NAV_GROUPS = [
   {
     label: "활동", emoji: "📋",
     items: [
+      { href: "/year-end", label: "우리 반의 겨울 🎄" },
       { href: "/todo", label: "나의 할일 ✅" },
       { href: "/schedule", label: "일정/수행" },
       { href: "/roles", label: "1인1역할" },
