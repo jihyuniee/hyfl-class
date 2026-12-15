@@ -11,7 +11,7 @@ const topics = [
   { title: "친구들에게 남기고 싶은 말", slots: [12] },
 ];
 
-export type Postcard = { id: string; topic: string; note: string; author_name?: string | null };
+export type Postcard = { id: string; topic: string; note: string; created_at?: string | null; author_name?: string | null };
 
 type ReflectionRecord = { name: string; answers: string[] | null; shared: number[] };
 type ReflectionDatabase = { public: {
