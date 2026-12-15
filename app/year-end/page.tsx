@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState, type CSSProperties, type FormEvent } from "react";
 import styles from "./winter.module.css";
 import { Reflection, TeacherDesk, revealKey, type Reveal } from "./Paperless";
@@ -94,6 +95,7 @@ export default function YearEndPage() {
           <p className={styles.label}>2학년 2반의 크리스마스</p>
           <h1>우리 반의 겨울</h1>
           <p>비밀 규칙을 찾고, 함께 보낸 한 해를 돌아봐요.</p>
+          <Link href="/year-end/play" className={styles.label} style={{ textDecoration: "underline", textUnderlineOffset: "0.25em" }}>인물 마피아 · 우리 반 어워즈</Link>
         </div>
         <div aria-hidden="true" className={styles.treeScene}>
           <div className={styles.art} data-art="tree" />
