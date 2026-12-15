@@ -48,6 +48,7 @@ button, input, select, textarea { font-family: inherit; }
   padding: clamp(20px, 3vw, 28px) clamp(14px, 4vw, 40px) 80px;
 }
 .site-main--home { padding-bottom: 64px; }
+.site-main--year-end { max-width: none; padding: 0; }
 .site-main :is(a, button, input, select, textarea, summary, [contenteditable]):focus-visible {
   outline: 3px solid var(--primary);
   outline-offset: 3px;
