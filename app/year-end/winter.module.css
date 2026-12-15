@@ -372,3 +372,6 @@
 }
 .privateCard > strong { display: block; margin: 0 0 14px; font-size: clamp(1.7rem, 5vw, 3rem); }
 .numberGuesses { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+
+.shareChoice { display: flex; gap: 7px; align-items: center; margin: 0 0 10px; font-size: .88rem; }
+.winter .shareChoice input { display: inline-block; width: auto; margin: 0; accent-color: #174534; }
