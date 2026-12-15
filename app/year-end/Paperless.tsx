@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import { createClient, type Session } from "@supabase/supabase-js";
 import styles from "./winter.module.css";
 
-const draftKey = "hyfl-winter-private-reflection";
 const deskKey = "hyfl-winter-teacher-desk";
 export const revealKey = "hyfl-winter-reveal";
 const defaultRules = "이 장면은 저장! → 회고 화면을 가슴 쪽으로 3초 돌려요.\n이건 박수 대신. → 자기 무릎을 손가락으로 두 번 가볍게 두드려요.\n이제 내년으로! → 양손으로 작은 카메라 프레임을 2초 만들어요.";
@@ -24,35 +24,155 @@ function write(key: string, value: unknown) {
   catch { return false; }
 }
 
+type ReflectionRecord = { name: string; answers: string[] | null };
+type ReflectionDatabase = { public: {
+  Tables: Record<never, never>;
+  Views: Record<never, never>;
+  Functions: {
+    year_end_reflection: { Args: Record<never, never>; Returns: ReflectionRecord | null };
+    year_end_submit_reflection: { Args: { p_answers: string[] }; Returns: string[] };
+  };
+} };
+let reflectionClient: ReturnType<typeof createClient<ReflectionDatabase>> | undefined;
+function getReflectionClient() {
+  reflectionClient ??= createClient<ReflectionDatabase>(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    { auth: { flowType: "pkce", storageKey: "hyfl-school-record-session" } },
+  );
+  return reflectionClient;
+}
+
 export function Reflection() {
-  const [notes, setNotes] = useState({ values: Array<string>(12).fill(""), saved: "" });
+  const [account, setAccount] = useState<"loading" | "signed-out" | "blocked" | "error" | ReflectionRecord>("loading");
+  const [values, setValues] = useState(() => Array<string>(12).fill(""));
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [reload, setReload] = useState(0);
+  const completed = values.filter(value => value.trim()).length;
 
   useEffect(() => {
-    const values = read<string[]>(draftKey, []);
-    if (Array.isArray(values) && values.length === 12 && values.every((v) => typeof v === "string")) {
-      setNotes({ values, saved: "이 브라우저에 저장된 메모를 불러왔어요." });
-    }
-  }, []);
+    let generation = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let previousUser: string | null | undefined;
+    const client = getReflectionClient();
+    const { data: { subscription } } = client.auth.onAuthStateChange((_event, session: Session | null) => {
+      const user = session?.user.id ?? null;
+      if (previousUser === user) return;
+      previousUser = user;
+      const attempt = ++generation;
+      clearTimeout(timer);
+      setValues(Array<string>(12).fill(""));
+      if (!user) {
+        setAccount("signed-out");
+        return;
+      }
 
-  return <details className={styles.workspace}>
-    <summary>내 기기에서 회고 적기</summary>
-    <p>이 기기의 브라우저에만 저장돼요. 전자칠판으로 나누고 싶은 문장은 아래 담벼락에 따로 올려요.</p>
-    <div className={styles.cards}>{topics.map((topic, i) => <article key={topic}>
-      <h3>{topic}</h3>
-      {[0, 1, 2].map((j) => <label key={j}>{j + 1}번째 생각
-        <input maxLength={200} value={notes.values[i * 3 + j]} onChange={(event) => {
-          const values = notes.values.map((value, index) => index === i * 3 + j ? event.target.value : value);
-          setNotes({ values, saved: write(draftKey, values) ? "이 기기에 저장했어요." : "이 기기에서 저장할 수 없어요." });
-        }} />
-      </label>)}
-    </article>)}</div>
-    <p role="status">{notes.saved}</p>
-    <button type="button" onClick={() => {
-      if (!window.confirm("이 기기의 개인 회고를 지울까요?")) return;
-      const values = Array<string>(12).fill("");
-      setNotes({ values, saved: write(draftKey, values) ? "회고를 지웠어요." : "기기 저장 상태를 확인해 주세요." });
-    }}>이 기기의 회고 지우기</button>
-  </details>;
+      setAccount("loading");
+      timer = setTimeout(async () => {
+        try {
+          const { data, error } = await client.rpc("year_end_reflection");
+          if (attempt !== generation) return;
+          if (error) {
+            setAccount("error");
+            return;
+          }
+          const record = data;
+          setAccount(record ?? "blocked");
+          if (record?.answers) setValues(record.answers);
+        } catch {
+          if (attempt === generation) setAccount("error");
+        }
+      }, 0);
+    });
+
+    return () => {
+      generation += 1;
+      clearTimeout(timer);
+      subscription.unsubscribe();
+    };
+  }, [reload]);
+
+  async function login() {
+    setBusy(true);
+    setMessage("");
+    try {
+      const { error } = await getReflectionClient().auth.signInWithOAuth({
+        provider: "google",
+        options: {
+          redirectTo: new URL("/year-end", window.location.origin).href,
+          queryParams: { hd: "hyfl.hs.kr", prompt: "select_account" },
+        },
+      });
+      if (error) throw error;
+    } catch {
+      setMessage("Google 로그인을 시작하지 못했어요. 다시 시도해 주세요.");
+      setBusy(false);
+    }
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy || typeof account === "string" || account.answers) return;
+    const answers = values.map(value => value.trim());
+    if (!answers.every(Boolean)) {
+      setMessage("12칸을 모두 채워 주세요.");
+      return;
+    }
+    setBusy(true);
+    setMessage("");
+    try {
+      const { data, error } = await getReflectionClient().rpc("year_end_submit_reflection", { p_answers: answers });
+      if (error?.code === "40001") {
+        setMessage("이미 제출한 회고가 있어요. 페이지를 새로 열면 제출한 내용을 확인할 수 있어요.");
+      } else if (error) {
+        setMessage("회고를 저장하지 못했어요. 잠시 후 다시 제출해 주세요.");
+      } else {
+        const saved = data;
+        setAccount({ ...account, answers: saved });
+        setValues(saved);
+      }
+    } catch {
+      setMessage("회고를 저장하지 못했어요. 연결을 확인하고 다시 제출해 주세요.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function logout() {
+    setMessage("");
+    const { error } = await getReflectionClient().auth.signOut({ scope: "local" });
+    if (error) setMessage("로그아웃하지 못했어요. 다시 시도해 주세요.");
+  }
+
+  return <section className={styles.workspace}>
+    <h3>나의 회고 작성</h3>
+    <p>네 주제에 세 가지씩, 총 12칸을 모두 채워 제출해요. 제출한 회고는 내 학교 계정에서 다시 볼 수 있어요.</p>
+    {account === "loading" && <p role="status">회고를 불러오고 있어요.</p>}
+    {account === "signed-out" && <button type="button" disabled={busy} onClick={login}>학교 Google 계정으로 로그인</button>}
+    {account === "blocked" && <p>회고에 참여하려면 등록된 학생 계정으로 로그인해 주세요.</p>}
+    {account === "error" && <button type="button" onClick={() => setReload(count => count + 1)}>회고를 불러오지 못했어요 · 다시 시도</button>}
+    {account !== "signed-out" && account !== "loading" && <button type="button" disabled={busy} onClick={logout}>로그아웃</button>}
+    {typeof account !== "string" && <form onSubmit={submit}>
+      <p>{account.name} 학생</p>
+      <div className={styles.cards}>{topics.map((topic, i) => <article key={topic}>
+        <h3>{topic}</h3>
+        {[0, 1, 2].map(j => {
+          const index = i * 3 + j;
+          return <label key={j}>{j + 1}번째 생각
+            <input required maxLength={200} readOnly={busy || Boolean(account.answers)} value={values[index]}
+              onChange={event => setValues(previous => previous.map((value, position) =>
+                position === index ? event.target.value : value))} />
+          </label>;
+        })}
+      </article>)}</div>
+      {account.answers ? <p role="status">회고 12칸을 제출했어요.</p> : <>
+        <p role="status">{completed} / 12칸 작성</p>
+        <button type="submit" className={styles.red} disabled={busy || completed !== 12}>{busy ? "제출하는 중…" : "회고 제출하기"}</button>
+      </>}
+    </form>}
+    {message && <p role="alert">{message}</p>}
+  </section>;
 }
 
 export function TeacherDesk() {

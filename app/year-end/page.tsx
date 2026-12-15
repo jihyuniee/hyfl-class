@@ -127,7 +127,7 @@ export default function YearEndPage() {
         <div key={stage} className={styles.unwrapped}>
         <h2 id="activity-heading">{stages[stage].title}</h2>
         {stage === 0 && <>
-          <p>각 주제에서 세 가지까지 적어 봐요. 한두 가지만 적거나 건너뛰어도 괜찮아요.</p>
+          <p>네 주제에 세 가지씩 적고 회고를 제출해요.</p>
           <div className={styles.cards}>{prompts.map(([title, hint]) => <article key={title}><h3>{title}</h3><p>{hint}</p></article>)}</div>
           <Reflection />
         </>}
