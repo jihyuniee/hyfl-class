@@ -6,17 +6,21 @@ import styles from "./winter.module.css";
 
 const topics = ["기억에 남는 순간", "감사한 일", "힘들었던 순간", "3학년 결심"];
 
+export type Postcard = { id: string; topic: string; note: string };
+
 type ReflectionRecord = { name: string; answers: string[] | null };
 type ReflectionDatabase = { public: {
   Tables: Record<never, never>;
   Views: Record<never, never>;
   Functions: {
+    year_end_postcards: { Args: Record<never, never>; Returns: Postcard[] | null };
+    year_end_add_postcard: { Args: { p_id: string; p_topic: string; p_note: string }; Returns: undefined };
     year_end_reflection: { Args: Record<never, never>; Returns: ReflectionRecord | null };
     year_end_submit_reflection: { Args: { p_answers: string[] }; Returns: string[] };
   };
 } };
 let reflectionClient: ReturnType<typeof createClient<ReflectionDatabase>> | undefined;
-function getReflectionClient() {
+export function getReflectionClient() {
   reflectionClient ??= createClient<ReflectionDatabase>(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,

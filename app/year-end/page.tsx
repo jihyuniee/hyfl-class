@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState, type CSSProperties, type FormEvent } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import styles from "./winter.module.css";
 import { Reflection } from "./Paperless";
+import { PostcardWall } from "./PostcardWall";
 import { STUDENTS } from "@/components/lib/students";
 
 const stages = [
@@ -38,15 +39,6 @@ const snowflakes = Array.from({ length: 38 }, (_, index) => ({
   "--drift": `${index % 2 === 0 ? 42 : -34}px`,
 }) as CSSProperties);
 
-type Post = { topic: string; note: string };
-
-const noteDecoration: Record<string, { tone: string; sticker: string }> = {
-  "기억나는 순간": { tone: "gold", sticker: "✦" },
-  "감사한 일": { tone: "rose", sticker: "♥" },
-  "3학년의 결심": { tone: "sage", sticker: "★" },
-  "친구들에게 남기는 말": { tone: "cream", sticker: "❄" },
-};
-
 export default function YearEndPage() {
   const [stage, setStage] = useState(0);
   const [round, setRound] = useState<Round | null>(null);
@@ -54,44 +46,10 @@ export default function YearEndPage() {
   const [opened, setOpened] = useState<string[]>([]);
   const [guesses, setGuesses] = useState(["", ""]);
   const [result, setResult] = useState(false);
-  const [posts, setPosts] = useState<Post[]>([]);
-  const [message, setMessage] = useState("");
-
   useEffect(() => {
     const params = new URLSearchParams(location.search);
     if (params.has("code") || params.has("error")) setStage(1);
-    try {
-      const saved: unknown = JSON.parse(localStorage.getItem("hyfl-year-end-wall") ?? "[]");
-      if (Array.isArray(saved)) {
-        setPosts(saved.filter((item) => item && typeof item.topic === "string" && typeof item.note === "string"));
-      }
-    } catch {
-      // The activity remains usable when browser storage is unavailable.
-    }
   }, []);
-
-  function savePosts(next: Post[]) {
-    setPosts(next);
-    try {
-      localStorage.setItem("hyfl-year-end-wall", JSON.stringify(next));
-      return true;
-    } catch {
-      return false;
-    }
-  }
-
-  function postNote(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const fields = new FormData(form);
-    const note = String(fields.get("note") ?? "").trim().slice(0, 240);
-    if (!note) return;
-    const topic = String(fields.get("topic") ?? "");
-    const saved = savePosts([...posts, { note, topic }]);
-    setMessage(saved ? "엽서를 담벼락에 붙였어요." : "이 화면에 붙였어요. 새로고침하면 사라질 수 있어요.");
-    form.reset();
-  }
-
 
   function start() {
     if (round && !window.confirm("열어 본 카드와 추리 결과를 지우고 새 판을 시작할까요?")) return;
@@ -189,36 +147,11 @@ export default function YearEndPage() {
         </>}
         </div>
       </section>
-      <section className={`${styles.paper} ${styles.wall}`} aria-labelledby="wall-heading">
-        <h2 id="wall-heading">우리 반 엽서 담벼락</h2>
-        <p>함께 읽어도 좋은 한 줄만 남겨요. 엽서는 이 기기의 브라우저에만 저장돼요.</p>
-        <form onSubmit={postNote} className={styles.form}>
-          <label>주제<select name="topic"><option>기억나는 순간</option><option>감사한 일</option><option>3학년의 결심</option><option>친구들에게 남기는 말</option></select></label>
-          <label>엽서 한 줄<textarea name="note" rows={2} maxLength={240} required placeholder="이름 없이 남겨도 괜찮아요." /></label>
-          <button className={styles.red}>엽서 붙이기</button>
-        </form>
-        <p role="status">{message}</p>
-        <div className={styles.pinboard} aria-label="붙인 엽서">
-          {posts.length === 0 && <p className={styles.emptyBoard}>우리 반 첫 번째 엽서를 붙여 보세요.</p>}
-          {posts.map((entry, index) => {
-            const decoration = noteDecoration[entry.topic] ?? noteDecoration["친구들에게 남기는 말"];
-            return <article key={index} className={styles.sticky} data-tone={decoration.tone}>
-              <span className={styles.sticker} aria-hidden="true">{decoration.sticker}</span>
-              <h3>{entry.topic}</h3>
-              <p>{entry.note}</p>
-            </article>;
-          })}
-        </div>
-      </section>
-      <details className={styles.paper}>
+      <PostcardWall />
+      {round && <details className={styles.paper}>
         <summary>진행용 도구</summary>
-        {round && <button type="button" onClick={start}>비밀 카드 다시 섞기</button>}
-        {posts.length > 0 && <button type="button" onClick={() => {
-          if (window.confirm("이 브라우저에 저장된 엽서를 모두 지울까요?")) {
-            setMessage(savePosts([]) ? "담벼락을 비웠어요." : "화면을 비웠지만 브라우저 저장을 확인할 수 없어요.");
-          }
-        }}>이 기기의 엽서 모두 지우기</button>}
-      </details>
+        <button type="button" onClick={start}>비밀 카드 다시 섞기</button>
+      </details>}
     </div>
   );
 }
