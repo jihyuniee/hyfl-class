@@ -58,7 +58,7 @@ export default function YearEndPage() {
   const [showChoices, setShowChoices] = useState(false);
   const [nameGuess, setNameGuess] = useState("");
   const [nameResult, setNameResult] = useState(false);
-  const [guesses, setGuesses] = useState(["", ""]);
+  const [guesses, setGuesses] = useState<string[]>([]);
   const [result, setResult] = useState(false);
   useEffect(() => {
     const params = new URLSearchParams(location.search);
@@ -73,7 +73,7 @@ export default function YearEndPage() {
 
   function closeBallot() {
     setVoter(null);
-    setGuesses(["", ""]);
+    setGuesses([]);
   }
 
   function start() {
@@ -207,12 +207,12 @@ export default function YearEndPage() {
               {!showChoices ? <button type="button" className={styles.red} onClick={() => setShowChoices(true)}>보기 열기</button>
                 : nameResult ? <p><strong>{nameGuess === round.majority ? "정답이에요!" : "틀렸어요!"}</strong> 선택 · {nameGuess} / 시민 카드 · {round.majority}</p>
                 : <form className={styles.form} onSubmit={(event) => { event.preventDefault(); if (nameGuess) setNameResult(true); }}>
-                  <label>시민 카드 속 인물
-                    <select value={nameGuess} onChange={(event) => setNameGuess(event.target.value)} required>
-                      <option value="">이름 선택</option>
-                      {cardNames.map((name) => <option key={name} value={name}>{name}</option>)}
-                    </select>
-                  </label>
+                  <div className={styles.choiceCards} role="group" aria-label="시민 카드 속 인물">
+                    {cardNames.map((name) => <button key={name} type="button" aria-pressed={nameGuess === name}
+                      onClick={() => setNameGuess(nameGuess === name ? "" : name)}>
+                      {nameGuess === name && <span aria-hidden="true">✓ </span>}{name}
+                    </button>)}
+                  </div>
                   <button className={styles.red} disabled={!nameGuess}>정답 확인</button>
                 </form>}
             </>}
@@ -222,19 +222,25 @@ export default function YearEndPage() {
               <p role="status"><strong>{voteCount}/{players.length}명 투표 완료</strong></p>
               {voter ? <form className={styles.form} onSubmit={(event) => {
                 event.preventDefault();
-                if (!guesses.every(Boolean) || guesses[0] === guesses[1]) return;
+                if (guesses.length !== 2) return;
                 const pair = [...guesses].sort().join(",");
                 setBallots((previous) => Object.hasOwn(previous, voter) ? previous : { ...previous, [voter]: pair });
                 closeBallot();
               }}>
                 <h3>{playerLabel(voter)}의 비밀 투표</h3>
-                <div className={styles.numberGuesses}>{guesses.map((guess, i) => <label key={i}>의심하는 사람 {i + 1}
-                  <select value={guess} required onChange={(event) => setGuesses(guesses.map((value, j) => i === j ? event.target.value : value))}>
-                    <option value="">번호 선택</option>
-                    {players.filter(({ no }) => no !== voter && no !== guesses[1 - i]).map(({ no }) => <option key={no} value={no}>{playerLabel(no)}</option>)}
-                  </select>
-                </label>)}</div>
-                <button className={styles.red} disabled={!guesses.every(Boolean)}>투표하고 다음 사람에게</button>
+                <p role="status">두 명을 눌러 선택해요. {guesses.length}/2명 선택</p>
+                <div className={styles.choiceCards} role="group" aria-label="마피아 후보">
+                  {players.filter(({ no }) => no !== voter).map(({ no }) => {
+                    const selected = guesses.includes(no);
+                    return <button key={no} type="button" aria-pressed={selected}
+                      disabled={!selected && guesses.length === 2}
+                      onClick={() => setGuesses((previous) => previous.includes(no)
+                        ? previous.filter((id) => id !== no) : [...previous, no])}>
+                      {selected && <span aria-hidden="true">✓ </span>}{playerLabel(no)}
+                    </button>;
+                  })}
+                </div>
+                <button className={styles.red} disabled={guesses.length !== 2}>투표하고 다음 사람에게</button>
                 <button type="button" onClick={closeBallot}>돌아가기</button>
               </form> : voteCount < players.length ? <>
                 <p>전자칠판 공유를 잠시 끄고 자기 번호를 눌러 투표하세요.</p>
