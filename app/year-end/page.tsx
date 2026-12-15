@@ -153,8 +153,8 @@ export default function YearEndPage() {
                 setActive(null);
               }}>이름 가리고 다음 사람에게</button>
             </div> : <div className={styles.numberCards} aria-label="자기 번호 카드">
-              {classmates.map(({ no }) => <button key={no} type="button" disabled={opened.includes(no) || result} onClick={() => setActive(no)}>
-                {seatNo(no)}번{opened.includes(no) && <span>확인</span>}
+              {classmates.map(({ no, name }) => <button key={no} type="button" disabled={opened.includes(no) || result} onClick={() => setActive(no)}>
+                {seatNo(no)}번 {name}{opened.includes(no) && <span>확인</span>}
               </button>)}
             </div>}
           </>}
@@ -177,7 +177,7 @@ export default function YearEndPage() {
             <div className={styles.numberGuesses}>{guesses.map((guess, i) => <label key={i}>후보 {i + 1}
               <select value={guess} required onChange={(event) => setGuesses(guesses.map((value, j) => i === j ? event.target.value : value))}>
                 <option value="">번호 선택</option>
-                {classmates.filter(({ no }) => no !== guesses[1 - i]).map(({ no }) => <option key={no} value={no}>{seatNo(no)}번</option>)}
+                {classmates.filter(({ no }) => no !== guesses[1 - i]).map(({ no, name }) => <option key={no} value={no}>{seatNo(no)}번 {name}</option>)}
               </select>
             </label>)}</div>
             <button className={styles.red} disabled={!guesses.every(Boolean)}>두 번호로 확정하고 정답 공개</button>
