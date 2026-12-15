@@ -53,6 +53,11 @@ export default function YearEndPage() {
   const [roundMessage, setRoundMessage] = useState("");
   const [active, setActive] = useState<string | null>(null);
   const [opened, setOpened] = useState<string[]>([]);
+  const [voter, setVoter] = useState<string | null>(null);
+  const [ballots, setBallots] = useState<Record<string, string>>({});
+  const [showChoices, setShowChoices] = useState(false);
+  const [nameGuess, setNameGuess] = useState("");
+  const [nameResult, setNameResult] = useState(false);
   const [guesses, setGuesses] = useState(["", ""]);
   const [result, setResult] = useState(false);
   useEffect(() => {
@@ -65,6 +70,11 @@ export default function YearEndPage() {
       setStage(1);
     }
   }, []);
+
+  function closeBallot() {
+    setVoter(null);
+    setGuesses(["", ""]);
+  }
 
   function start() {
     if (round && !window.confirm("열어 본 카드와 추리 결과를 지우고 새 판을 시작할까요?")) return;
@@ -86,12 +96,31 @@ export default function YearEndPage() {
     setRoundMessage("");
     setOpened([]);
     setActive(null);
-    setGuesses(["", ""]);
+    closeBallot();
+    setBallots({});
+    setShowChoices(false);
+    setNameGuess("");
+    setNameResult(false);
     setResult(false);
   }
 
   const players = round ? classmates.filter(({ no }) => Object.hasOwn(round.cards, no)) : classmates;
   const different = round ? players.filter(({ no }) => round.cards[no] === round.minority).map(({ no }) => no) : [];
+
+  const voteCount = Object.keys(ballots).length;
+  const tallies = new Map<string, number>();
+  for (const pair of Object.values(ballots)) {
+    tallies.set(pair, (tallies.get(pair) ?? 0) + 1);
+  }
+  const highestVotes = Math.max(0, ...tallies.values());
+  const leaders = [...tallies.entries()].filter(([, count]) => count === highestVotes);
+  const finalPair = leaders.length === 1 ? leaders[0][0].split(",") : [];
+  const hits = finalPair.filter((id) => different.includes(id)).length;
+  const citizensWin = hits === 2;
+  const playerLabel = (id: string) => {
+    const player = players.find(({ no }) => no === id);
+    return player ? `${seatNo(id)}번 ${player.name}` : "";
+  };
 
   return (
     <div className={styles.winter}>
@@ -115,6 +144,7 @@ export default function YearEndPage() {
         {stages.map((item, index) => (
           <button type="button" key={item.name} data-card={item.art} aria-pressed={stage === index} aria-controls="winter-activity" onClick={() => {
             setActive(null);
+            closeBallot();
             setStage(index);
             const panel = document.getElementById("winter-activity");
             const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -164,22 +194,57 @@ export default function YearEndPage() {
           <p>예를 들어 “올해 체육대회가 기억에 남아요. 제 카드의 친구는 응원할 때 먼저 분위기를 띄워 줬어요.” 다른 친구들의 힌트가 어느 지점에서 갈리는지 들어 보세요.</p>
         </>}
         {stage === 2 && <>
-          <p><strong>23–28분 · 최종 추리</strong>　서로 다른 친구를 설명하는 것 같았던 힌트 두 개를 찾아요. 모둠에서 비교한 뒤, 반 전체가 의심하는 번호 두 개를 정해 입력해요.</p>
-          {round ? result ? <div className={styles.privateCard}>
-            <h3>서로 다른 이름은 무엇이었을까요?</h3>
-            <p><strong>{round.majority}</strong> {players.length - different.length}장 · <strong>{round.minority}</strong> 2장</p>
-            <p>다른 이름을 받은 번호는 <strong>{different.map(seatNo).sort((a, b) => a - b).join("번, ")}번</strong></p>
-            <p>반의 최종 지목은 {guesses.filter((id) => different.includes(id)).length}명 적중!</p>
-          </div> : <form className={styles.form} onSubmit={(event) => { event.preventDefault(); if (opened.length === players.length && guesses.every(Boolean)) setResult(true); }}>
-            <div className={styles.numberGuesses}>{guesses.map((guess, i) => <label key={i}>후보 {i + 1}
-              <select value={guess} required onChange={(event) => setGuesses(guesses.map((value, j) => i === j ? event.target.value : value))}>
-                <option value="">번호 선택</option>
-                {players.filter(({ no }) => no !== guesses[1 - i]).map(({ no, name }) => <option key={no} value={no}>{seatNo(no)}번 {name}</option>)}
-              </select>
-            </label>)}</div>
-            {opened.length < players.length && <p>아직 카드 {players.length - opened.length}장이 남아 있어요. 첫 번째 단계에서 확인해 주세요.</p>}
-            <button className={styles.red} disabled={opened.length !== players.length || !guesses.every(Boolean)}>두 번호로 확정하고 정답 공개</button>
-          </form> : <p>첫 번째 카드에서 판을 시작하면 후보 번호를 고를 수 있어요.</p>}
+          <p><strong>23–28분 · 비밀 투표</strong>　카드를 확인한 기기에서 한 사람씩 자기 번호를 누르고, 마피아라고 생각하는 두 사람에게 투표해요. 모두 투표하면 가장 많은 표를 받은 두 사람 조합을 공개해요. 두 명을 모두 맞히면 시민 승리, 한 명이라도 틀리거나 1위 조합이 동점이면 마피아 승리예요.</p>
+          {round ? result ? <div className={styles.privateCard} aria-live="polite">
+            <h3>{citizensWin ? "🎉 시민 승리!" : "🎭 마피아 승리!"}</h3>
+            {finalPair.length > 0
+              ? <p>최다 득표 조합 ({highestVotes}/{voteCount}표) · {finalPair.map(playerLabel).join(" / ")}<br />{citizensWin ? "정답이에요! 두 명 모두 맞혔어요." : `두 명을 모두 맞히지 못했어요. ${hits}명 적중!`}</p>
+              : <p>최다 득표 조합이 {leaders.length}팀 동점({highestVotes}표)이라 마피아를 지목하지 못했어요.</p>}
+            <p>실제 마피아 · <strong>{different.map(playerLabel).join(" / ")}</strong></p>
+            {citizensWin ? <p>시민 카드 · {round.majority} / 마피아 카드 · {round.minority}</p> : <>
+              <h4>보너스 추리 · 시민 카드의 이름은?</h4>
+              <p>시민들이 설명한 공통 인물을 힌트로 떠올려 보고, 반에서 하나를 골라요.</p>
+              {!showChoices ? <button type="button" className={styles.red} onClick={() => setShowChoices(true)}>보기 열기</button>
+                : nameResult ? <p><strong>{nameGuess === round.majority ? "정답이에요!" : "틀렸어요!"}</strong> 선택 · {nameGuess} / 시민 카드 · {round.majority}</p>
+                : <form className={styles.form} onSubmit={(event) => { event.preventDefault(); if (nameGuess) setNameResult(true); }}>
+                  <label>시민 카드 속 인물
+                    <select value={nameGuess} onChange={(event) => setNameGuess(event.target.value)} required>
+                      <option value="">이름 선택</option>
+                      {cardNames.map((name) => <option key={name} value={name}>{name}</option>)}
+                    </select>
+                  </label>
+                  <button className={styles.red} disabled={!nameGuess}>정답 확인</button>
+                </form>}
+            </>}
+          </div> : opened.length < players.length
+            ? <p>아직 카드 {players.length - opened.length}장이 남아 있어요. 첫 번째 단계에서 확인을 마쳐 주세요.</p>
+            : <>
+              <p role="status"><strong>{voteCount}/{players.length}명 투표 완료</strong></p>
+              {voter ? <form className={styles.form} onSubmit={(event) => {
+                event.preventDefault();
+                if (!guesses.every(Boolean) || guesses[0] === guesses[1]) return;
+                const pair = [...guesses].sort().join(",");
+                setBallots((previous) => Object.hasOwn(previous, voter) ? previous : { ...previous, [voter]: pair });
+                closeBallot();
+              }}>
+                <h3>{playerLabel(voter)}의 비밀 투표</h3>
+                <div className={styles.numberGuesses}>{guesses.map((guess, i) => <label key={i}>의심하는 사람 {i + 1}
+                  <select value={guess} required onChange={(event) => setGuesses(guesses.map((value, j) => i === j ? event.target.value : value))}>
+                    <option value="">번호 선택</option>
+                    {players.filter(({ no }) => no !== voter && no !== guesses[1 - i]).map(({ no }) => <option key={no} value={no}>{playerLabel(no)}</option>)}
+                  </select>
+                </label>)}</div>
+                <button className={styles.red} disabled={!guesses.every(Boolean)}>투표하고 다음 사람에게</button>
+                <button type="button" onClick={closeBallot}>돌아가기</button>
+              </form> : voteCount < players.length ? <>
+                <p>전자칠판 공유를 잠시 끄고 자기 번호를 눌러 투표하세요.</p>
+                <div className={styles.numberCards} aria-label="투표할 내 번호">
+                  {players.map(({ no }) => <button type="button" key={no} disabled={Object.hasOwn(ballots, no)} onClick={() => setVoter(no)}>
+                    {playerLabel(no)}{Object.hasOwn(ballots, no) && <span>투표 완료</span>}
+                  </button>)}
+                </div>
+              </> : <button type="button" className={styles.red} onClick={() => setResult(true)}>투표 결과 발표</button>}
+            </> : <p>첫 번째 카드에서 판을 시작하면 투표할 수 있어요.</p>}
           <p><strong>28–30분 · 마무리</strong>　정체가 갈린 힌트 하나를 다시 들어 보고, 3학년 결심이나 담벼락 엽서 한두 줄을 읽은 뒤 학생 진행으로 넘겨요.</p>
           {result && <button type="button" onClick={() => { if (window.confirm("이번 판의 카드와 결과를 닫을까요?")) { setRound(null); setResult(false); setStage(0); } }}>게임 마치기</button>}
         </>}
