@@ -15,11 +15,16 @@ function topicLabel(topic: string) {
   return topic === "친구들에게 남기는 말" ? "친구들에게 남기고 싶은 말" : topic;
 }
 
+const postcardTime = new Intl.DateTimeFormat("ko-KR", {
+  timeZone: "Asia/Seoul", month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
+});
+
 type Status = "loading" | "signed-out" | "blocked" | "ready" | "error";
 
 export function PostcardWall({ guestToken }: { guestToken: string | null }) {
   const [status, setStatus] = useState<Status>("loading");
   const [posts, setPosts] = useState<Postcard[]>([]);
+  const [topicFilter, setTopicFilter] = useState("");
   const [reload, setReload] = useState(0);
   const [draft, setDraft] = useState({ topic: "감사한 일", note: "" });
   const [message, setMessage] = useState("");
@@ -116,6 +121,7 @@ export function PostcardWall({ guestToken }: { guestToken: string | null }) {
       if (error) throw error;
       if (data === null) { setStatus("blocked"); return; }
       setPosts(data);
+      setTopicFilter("");
       setDraft({ ...draft, note: "" });
       submission.current = null;
       setMessage("담벼락에 엽서를 붙였어요.");
@@ -126,6 +132,16 @@ export function PostcardWall({ guestToken }: { guestToken: string | null }) {
       setBusy(false);
     }
   }
+
+  const filterTopics = Array.from(new Set([
+    ...Object.keys(decorations).filter((topic) => topic !== "기억나는 순간"),
+    ...posts.map((entry) => entry.topic),
+    ...(topicFilter ? [topicFilter] : []),
+  ]));
+  const visiblePosts = posts
+    .filter((entry) => !topicFilter || entry.topic === topicFilter)
+    .map((entry) => ({ entry, timestamp: Date.parse(entry.created_at ?? "") || 0 }))
+    .sort((first, second) => second.timestamp - first.timestamp);
 
   return <section ref={wall} id="postcards" className={`${styles.paper} ${styles.wall}`} aria-labelledby="wall-heading">
     <h2 id="wall-heading">우리 반 엽서 담벼락</h2>
@@ -143,14 +159,25 @@ export function PostcardWall({ guestToken }: { guestToken: string | null }) {
           placeholder="함께 읽고 싶은 문장을 남겨 주세요." onChange={(event) => setDraft({ ...draft, note: event.target.value })} /></label>
         <button className={styles.red} disabled={busy}>{busy ? "붙이는 중…" : "엽서 붙이기"}</button>
       </form>}
+      <label className={styles.wallFilter}>
+        주제별로 보기
+        <select value={topicFilter} onChange={(event) => setTopicFilter(event.target.value)}>
+          <option value="">전체</option>
+          {filterTopics.map((topic) => <option key={topic} value={topic}>{topicLabel(topic)}</option>)}
+        </select>
+      </label>
       <div className={styles.pinboard} aria-label="붙인 엽서">
         {posts.length === 0 && <p className={styles.emptyBoard}>우리 반 첫 번째 엽서를 붙여 보세요.</p>}
-        {posts.map((entry) => {
+        {posts.length > 0 && visiblePosts.length === 0 && <p className={styles.emptyBoard}>이 주제에 올라온 엽서가 아직 없어요.</p>}
+        {visiblePosts.map(({ entry, timestamp }) => {
           const decoration = decorations[entry.topic as keyof typeof decorations] ?? decorations["친구들에게 남기는 말"];
           return <article key={entry.id} className={styles.sticky} data-tone={decoration.tone}>
             <span className={styles.sticker} aria-hidden="true">{decoration.sticker}</span>
             <h3>{topicLabel(entry.topic)}</h3><p>{entry.note}</p>
-            {entry.author_name && <footer className={styles.postcardAuthor}>{entry.author_name}</footer>}
+            {(entry.author_name || timestamp !== 0) && <footer className={styles.postcardAuthor}>
+              {entry.author_name && <span>{entry.author_name}</span>}
+              {timestamp !== 0 && <time dateTime={new Date(timestamp).toISOString()}>{postcardTime.format(timestamp)}</time>}
+            </footer>}
           </article>;
         })}
       </div>
