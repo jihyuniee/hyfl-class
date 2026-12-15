@@ -138,10 +138,18 @@ export function PostcardWall({ guestToken }: { guestToken: string | null }) {
     ...posts.map((entry) => entry.topic),
     ...(topicFilter ? [topicFilter] : []),
   ]));
-  const visiblePosts = posts
-    .filter((entry) => !topicFilter || entry.topic === topicFilter)
-    .map((entry) => ({ entry, timestamp: Date.parse(entry.created_at ?? "") || 0 }))
-    .sort((first, second) => second.timestamp - first.timestamp);
+  const groupedPosts = new Map<string, Postcard[]>();
+  for (const entry of posts) {
+    if (topicFilter && entry.topic !== topicFilter) continue;
+    const key = entry.group_id ?? entry.id;
+    const group = groupedPosts.get(key);
+    if (group) group.push(entry);
+    else groupedPosts.set(key, [entry]);
+  }
+  const visiblePosts = [...groupedPosts.values()].map((notes) => ({
+    notes: notes.sort((first, second) => (first.reflection_slot ?? 0) - (second.reflection_slot ?? 0)),
+    timestamp: Math.max(...notes.map((entry) => Date.parse(entry.created_at ?? "") || 0)),
+  })).sort((first, second) => second.timestamp - first.timestamp);
 
   return <section ref={wall} id="postcards" className={`${styles.paper} ${styles.wall}`} aria-labelledby="wall-heading">
     <h2 id="wall-heading">우리 반 엽서 담벼락</h2>
@@ -169,11 +177,15 @@ export function PostcardWall({ guestToken }: { guestToken: string | null }) {
       <div className={styles.pinboard} aria-label="붙인 엽서">
         {posts.length === 0 && <p className={styles.emptyBoard}>우리 반 첫 번째 엽서를 붙여 보세요.</p>}
         {posts.length > 0 && visiblePosts.length === 0 && <p className={styles.emptyBoard}>이 주제에 올라온 엽서가 아직 없어요.</p>}
-        {visiblePosts.map(({ entry, timestamp }) => {
+        {visiblePosts.map(({ notes, timestamp }) => {
+          const [entry] = notes;
           const decoration = decorations[entry.topic as keyof typeof decorations] ?? decorations["친구들에게 남기는 말"];
-          return <article key={entry.id} className={styles.sticky} data-tone={decoration.tone}>
+          return <article key={entry.group_id ?? entry.id} className={styles.sticky} data-tone={decoration.tone}>
             <span className={styles.sticker} aria-hidden="true">{decoration.sticker}</span>
-            <h3>{topicLabel(entry.topic)}</h3><p>{entry.note}</p>
+            <h3>{topicLabel(entry.topic)}</h3>
+            {notes.length === 1 ? <p>{entry.note}</p> : <ol>
+              {notes.map((note) => <li key={note.id}>{note.note}</li>)}
+            </ol>}
             {(entry.author_name || timestamp !== 0) && <footer className={styles.postcardAuthor}>
               {entry.author_name && <span>{entry.author_name}</span>}
               {timestamp !== 0 && <time dateTime={new Date(timestamp).toISOString()}>{postcardTime.format(timestamp)}</time>}
