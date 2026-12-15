@@ -41,6 +41,7 @@ const snowflakes = Array.from({ length: 38 }, (_, index) => ({
 
 export default function YearEndPage() {
   const [stage, setStage] = useState(0);
+  const [guestToken, setGuestToken] = useState<string | null>(null);
   const [round, setRound] = useState<Round | null>(null);
   const [active, setActive] = useState<string | null>(null);
   const [opened, setOpened] = useState<string[]>([]);
@@ -48,7 +49,13 @@ export default function YearEndPage() {
   const [result, setResult] = useState(false);
   useEffect(() => {
     const params = new URLSearchParams(location.search);
-    if (params.has("code") || params.has("error") || location.hash === "#postcards") setStage(1);
+    const token = new URLSearchParams(location.hash.slice(1)).get("postcards");
+    if (token) {
+      setGuestToken(token);
+      setStage(1);
+    } else if (params.has("code") || params.has("error") || location.hash === "#postcards") {
+      setStage(1);
+    }
   }, []);
 
   function start() {
@@ -123,7 +130,7 @@ export default function YearEndPage() {
           <p><strong>5–11분 · 혼자 회고</strong>　네 주제에 세 가지씩 적고 저장해요. 힘들었던 순간은 공유하고 싶은 범위에서 적어요.</p>
           <div className={styles.cards}>{prompts.map(([title, hint]) => <article key={title}><h3>{title}</h3><p>{hint}</p></article>)}</div>
           <Reflection />
-          <PostcardWall />
+          <PostcardWall guestToken={guestToken} />
           <p><strong>11–23분 · 회고 한 문장과 힌트 한 문장</strong>　원으로 앉아 한 사람당 25초 정도 말해요. 먼저 나누고 싶은 올해 이야기 하나를 말하고, 이어서 카드 속 친구의 이름을 빼고 좋은 특징이나 함께한 장면을 한 문장으로 설명해요.</p>
           <p>예를 들어 “올해 체육대회가 기억에 남아요. 제 카드의 친구는 응원할 때 먼저 분위기를 띄워 줬어요.” 다른 친구들의 힌트가 어느 지점에서 갈리는지 들어 보세요.</p>
         </>}

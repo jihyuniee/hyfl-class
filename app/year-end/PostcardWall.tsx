@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { getReflectionClient, type Postcard } from "./Paperless";
 import styles from "./winter.module.css";
 
@@ -12,10 +12,20 @@ const decorations = {
 };
 type Status = "loading" | "signed-out" | "blocked" | "ready" | "error";
 
-export function PostcardWall() {
+export function PostcardWall({ guestToken }: { guestToken: string | null }) {
   const [status, setStatus] = useState<Status>("loading");
   const [posts, setPosts] = useState<Postcard[]>([]);
   const [reload, setReload] = useState(0);
+  const [draft, setDraft] = useState({ topic: "기억나는 순간", note: "" });
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const wall = useRef<HTMLElement>(null);
+  const submission = useRef<{ id: string; topic: string; note: string } | null>(null);
+  const pendingWrite = useRef(false);
+
+  useEffect(() => {
+    if (guestToken) wall.current?.scrollIntoView({ block: "start" });
+  }, [guestToken]);
 
   useEffect(() => {
     const client = getReflectionClient();
@@ -25,6 +35,26 @@ export function PostcardWall() {
     let pending = false;
     let first: ReturnType<typeof setTimeout>;
     let interval: ReturnType<typeof setInterval>;
+    if (guestToken) {
+      setStatus("loading");
+      async function refreshGuest() {
+        if (pending || pendingWrite.current || document.hidden || !guestToken) return;
+        pending = true;
+        try {
+          const { data, error } = await client.rpc("year_end_guest_wall", { p_token: guestToken });
+          if (disposed || pendingWrite.current) return;
+          if (error) { setStatus("error"); return; }
+          setPosts(data ?? []);
+          setStatus(data === null ? "blocked" : "ready");
+        } catch {
+          if (!disposed) setStatus("error");
+        } finally { pending = false; }
+      }
+      void refreshGuest();
+      interval = setInterval(() => void refreshGuest(), 4000);
+      return () => { disposed = true; clearInterval(interval); };
+    }
+
     const { data: { subscription } } = client.auth.onAuthStateChange((_event, session) => {
       const user = session?.user.id ?? null;
       if (observedUser === user) return;
@@ -61,16 +91,53 @@ export function PostcardWall() {
       clearInterval(interval);
       subscription.unsubscribe();
     };
-  }, [reload]);
+  }, [reload, guestToken]);
 
-  return <section id="postcards" className={`${styles.paper} ${styles.wall}`} aria-labelledby="wall-heading">
+  async function submitGuest(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const note = draft.note.trim();
+    if (!note || !guestToken || pendingWrite.current) return;
+    const previous = submission.current;
+    const item = previous?.note === note && previous.topic === draft.topic
+      ? previous : { id: crypto.randomUUID(), topic: draft.topic, note };
+    submission.current = item;
+    pendingWrite.current = true;
+    setBusy(true);
+    setMessage("");
+    try {
+      const { data, error } = await getReflectionClient().rpc("year_end_guest_wall", {
+        p_token: guestToken, p_id: item.id, p_topic: item.topic, p_note: item.note,
+      });
+      if (error) throw error;
+      if (data === null) { setStatus("blocked"); return; }
+      setPosts(data);
+      setDraft({ ...draft, note: "" });
+      submission.current = null;
+      setMessage("담벼락에 엽서를 붙였어요.");
+    } catch {
+      setMessage("엽서를 붙이지 못했어요. 입력한 글을 그대로 두었으니 다시 시도해 주세요.");
+    } finally {
+      pendingWrite.current = false;
+      setBusy(false);
+    }
+  }
+
+  return <section ref={wall} id="postcards" className={`${styles.paper} ${styles.wall}`} aria-labelledby="wall-heading">
     <h2 id="wall-heading">우리 반 엽서 담벼락</h2>
-    <p>회고에서 고른 문장이 여기에 붙어요. 우리 반 친구들과 선생님이 같은 담벼락을 봐요.</p>
+    <p>{guestToken ? "이 링크로 들어온 친구들과 함께 볼 엽서예요. 이름 없이 한 줄 남겨요." : "공유 링크에 올라온 엽서와 회고에서 공유한 문장을 모아 봐요."}</p>
     {status === "loading" && <p role="status">담벼락을 불러오고 있어요.</p>}
     {status === "signed-out" && <p>위에서 학교 Google 계정으로 로그인하면 담벼락을 볼 수 있어요.</p>}
-    {status === "blocked" && <p>등록된 학급 계정으로 담벼락을 열 수 있어요.</p>}
+    {status === "blocked" && <p>{guestToken ? "엽서 링크가 만료됐거나 주소가 정확하지 않아요." : "등록된 학급 계정으로 담벼락을 열 수 있어요."}</p>}
     {status === "error" && <button type="button" onClick={() => setReload((value) => value + 1)}>담벼락 다시 불러오기</button>}
     {status === "ready" && <>
+      {guestToken && <form className={styles.form} onSubmit={submitGuest}>
+        <label>주제<select value={draft.topic} disabled={busy} onChange={(event) => setDraft({ ...draft, topic: event.target.value })}>
+          {Object.keys(decorations).map((topic) => <option key={topic}>{topic}</option>)}
+        </select></label>
+        <label>엽서 한 줄<textarea value={draft.note} disabled={busy} required maxLength={240} rows={2}
+          placeholder="함께 읽고 싶은 문장을 남겨 주세요." onChange={(event) => setDraft({ ...draft, note: event.target.value })} /></label>
+        <button className={styles.red} disabled={busy}>{busy ? "붙이는 중…" : "엽서 붙이기"}</button>
+      </form>}
       <div className={styles.pinboard} aria-label="붙인 엽서">
         {posts.length === 0 && <p className={styles.emptyBoard}>우리 반 첫 번째 엽서를 붙여 보세요.</p>}
         {posts.map((entry) => {
@@ -82,5 +149,6 @@ export function PostcardWall() {
         })}
       </div>
     </>}
+    <p role="status">{message}</p>
   </section>;
 }

@@ -13,6 +13,7 @@ type ReflectionDatabase = { public: {
   Tables: Record<never, never>;
   Views: Record<never, never>;
   Functions: {
+    year_end_guest_wall: { Args: { p_token: string; p_id?: string; p_topic?: string; p_note?: string }; Returns: Postcard[] | null };
     year_end_postcards: { Args: Record<never, never>; Returns: Postcard[] | null };
     year_end_save_and_share: { Args: { p_answers: string[]; p_shared: number[] }; Returns: string[] };
     year_end_reflection: { Args: Record<never, never>; Returns: ReflectionRecord | null };
