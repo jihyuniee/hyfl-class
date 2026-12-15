@@ -1,15 +1,27 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState, type CSSProperties, type FormEvent } from "react";
 import styles from "./winter.module.css";
-import { Reflection, TeacherDesk, revealKey, type Reveal } from "./Paperless";
+import { Reflection } from "./Paperless";
+import { STUDENTS } from "@/components/lib/students";
 
 const stages = [
-  { name: "회고", time: "3–9분", title: "올해의 세 가지", art: "letters" },
-  { name: "나눔", time: "9–20분", title: "동그랗게 모이기", art: "globe" },
-  { name: "추리", time: "20–28분", title: "비밀 규칙 찾기", art: "gift" },
+  { name: "비밀 카드", time: "0–5분", title: "내 번호로 시작", art: "gift" },
+  { name: "회고와 힌트", time: "5–23분", title: "한 해 돌아보기", art: "letters" },
+  { name: "추리와 공개", time: "23–30분", title: "다른 두 명 찾기", art: "globe" },
 ];
+
+const classmates = STUDENTS.filter((student) => student.no.startsWith("202"));
+const seatNo = (id: string) => Number(id.slice(-2));
+
+type Round = { majority: string; minority: string; different: string[] };
+
+function pickTwo<T>(items: T[]) {
+  const [a, b] = crypto.getRandomValues(new Uint32Array(2));
+  const first = a % items.length;
+  const second = (first + 1 + b % (items.length - 1)) % items.length;
+  return [items[first], items[second]];
+}
 
 const prompts = [
   ["가장 기억에 남는 순간", "다시 떠올리면 웃음이 나는 장면은?"],
@@ -37,21 +49,15 @@ const noteDecoration: Record<string, { tone: string; sticker: string }> = {
 
 export default function YearEndPage() {
   const [stage, setStage] = useState(0);
-  const [showRules, setShowRules] = useState(false);
-  const [reveal, setReveal] = useState<Reveal | null>(null);
-  const [teacherMode, setTeacherMode] = useState(false);
+  const [round, setRound] = useState<Round | null>(null);
+  const [active, setActive] = useState<string | null>(null);
+  const [opened, setOpened] = useState<string[]>([]);
+  const [guesses, setGuesses] = useState(["", ""]);
+  const [result, setResult] = useState(false);
   const [posts, setPosts] = useState<Post[]>([]);
   const [message, setMessage] = useState("");
 
   useEffect(() => {
-    setTeacherMode(new URLSearchParams(location.search).get("desk") === "1");
-    function loadReveal() {
-      try { setReveal(JSON.parse(localStorage.getItem(revealKey) ?? "null")); }
-      catch { setReveal(null); }
-    }
-    const listen = (event: StorageEvent) => { if (event.key === revealKey || event.key === null) loadReveal(); };
-    loadReveal();
-    window.addEventListener("storage", listen);
     try {
       const saved: unknown = JSON.parse(localStorage.getItem("hyfl-year-end-wall") ?? "[]");
       if (Array.isArray(saved)) {
@@ -60,7 +66,6 @@ export default function YearEndPage() {
     } catch {
       // The activity remains usable when browser storage is unavailable.
     }
-    return () => window.removeEventListener("storage", listen);
   }, []);
 
   function savePosts(next: Post[]) {
@@ -86,7 +91,15 @@ export default function YearEndPage() {
   }
 
 
-  if (teacherMode) return <div className={styles.winter}><TeacherDesk /></div>;
+  function start() {
+    if (round && !window.confirm("열어 본 카드와 추리 결과를 지우고 새 판을 시작할까요?")) return;
+    const [majority, minority] = pickTwo(classmates);
+    setRound({ majority: majority.name, minority: minority.name, different: pickTwo(classmates).map((student) => student.no) });
+    setOpened([]);
+    setActive(null);
+    setGuesses(["", ""]);
+    setResult(false);
+  }
 
   return (
     <div className={styles.winter}>
@@ -94,8 +107,7 @@ export default function YearEndPage() {
         <div>
           <p className={styles.label}>2학년 2반의 크리스마스</p>
           <h1>우리 반의 겨울</h1>
-          <p>비밀 규칙을 찾고, 함께 보낸 한 해를 돌아봐요.</p>
-          <Link href="/year-end/play" className={styles.label} style={{ textDecoration: "underline", textUnderlineOffset: "0.25em" }}>인물 마피아 · 우리 반 어워즈</Link>
+          <p>30분 동안 한 해를 돌아보며, 우리 반 이름이 다른 두 사람을 찾아요.</p>
         </div>
         <div aria-hidden="true" className={styles.treeScene}>
           <div className={styles.art} data-art="tree" />
@@ -110,6 +122,7 @@ export default function YearEndPage() {
       <nav className={styles.stages} aria-label="연말 활동 단계">
         {stages.map((item, index) => (
           <button type="button" key={item.name} data-card={item.art} aria-pressed={stage === index} aria-controls="winter-activity" onClick={() => {
+            setActive(null);
             setStage(index);
             const panel = document.getElementById("winter-activity");
             const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -129,24 +142,48 @@ export default function YearEndPage() {
         <div key={stage} className={styles.unwrapped}>
         <h2 id="activity-heading">{stages[stage].title}</h2>
         {stage === 0 && <>
-          <p>각 주제에서 세 가지까지 적어 봐요. 한두 가지만 적거나 건너뛰어도 괜찮아요.</p>
-          <div className={styles.cards}>{prompts.map(([title, hint]) => <article key={title}><h3>{title}</h3><p>{hint}</p></article>)}</div>
-          <Reflection />
+          <p>23개의 카드 중 21장에는 같은 우리 반 친구 이름이, 2장에는 다른 친구 이름이 들어 있어요. 자기 카드가 다수 쪽인지 소수 쪽인지는 알려주지 않아요.</p>
+          {!round ? <button type="button" className={styles.red} onClick={start}>우리 반 이름으로 비밀 카드 섞기</button> : <>
+            <p>전자칠판 공유를 잠시 끄고, 기기 한 대에서 자기 번호를 눌러요. 이름을 기억한 뒤 꼭 가리고 다음 친구에게 넘겨요. <strong>{opened.length}/{classmates.length}명 확인</strong></p>
+            {active ? <div className={styles.privateCard} key={active}>
+              <p>{seatNo(active)}번의 비밀 카드</p>
+              <strong>{round.different.includes(active) ? round.minority : round.majority}</strong>
+              <button type="button" className={styles.red} onClick={() => {
+                setOpened([...opened, active]);
+                setActive(null);
+              }}>이름 가리고 다음 사람에게</button>
+            </div> : <div className={styles.numberCards} aria-label="자기 번호 카드">
+              {classmates.map(({ no }) => <button key={no} type="button" disabled={opened.includes(no) || result} onClick={() => setActive(no)}>
+                {seatNo(no)}번{opened.includes(no) && <span>확인</span>}
+              </button>)}
+            </div>}
+          </>}
         </>}
         {stage === 1 && <>
-          <p>동그랗게 앉아요. 진행 학생부터 20초 정도씩 나누고 싶은 이야기 한 가지를 말해요. 패스해도 괜찮아요.</p>
-          <p>이야기를 들으면서 누가 같은 신호 뒤에 같은 행동을 했는지 기억해요. 모둠이 모이면 목격담을 맞춰 봐요.</p>
+          <p><strong>5–11분 · 혼자 회고</strong>　각 주제에서 떠오르는 것을 최대 세 가지 적어요. 힘들었던 일은 건너뛰어도 괜찮아요.</p>
+          <div className={styles.cards}>{prompts.map(([title, hint]) => <article key={title}><h3>{title}</h3><p>{hint}</p></article>)}</div>
+          <Reflection />
+          <p><strong>11–23분 · 회고 한 문장과 힌트 한 문장</strong>　원으로 앉아 한 사람당 25초 정도 말해요. 먼저 나누고 싶은 올해 이야기 하나를 말하고, 이어서 카드 속 친구의 이름을 빼고 좋은 특징이나 함께한 장면을 한 문장으로 설명해요.</p>
+          <p>예를 들어 “올해 체육대회가 기억에 남아요. 제 카드의 친구는 응원할 때 먼저 분위기를 띄워 줬어요.” 다른 친구들의 힌트가 어느 지점에서 갈리는지 들어 보세요.</p>
         </>}
         {stage === 2 && <>
-          <p>각 모둠 대표가 진행 기기에서 후보 네 명과 비밀 규칙 하나를 입력해요.</p>
-          <button type="button" className={styles.red} disabled={!reveal} aria-expanded={showRules && !!reveal} aria-controls="winter-answer" onClick={() => setShowRules(!showRules)}>
-            {showRules && reveal ? "정답 접기" : reveal ? "정답 열기" : "정답 공개 대기 중"}
-          </button>
-          <div id="winter-answer" hidden={!showRules || !reveal} className={styles.answer}>
-            {reveal && <><p><strong>마피아</strong> · {reveal.mafia.join(", ")}</p><p>{reveal.rules}</p></>}
-            <p>마피아 세 명 이상과 신호·행동을 함께 맞히면 추리 성공이에요.</p>
-          </div>
-          <p><strong>28–30분</strong> · 공유할 결심이나 엽서를 한두 개 읽고, 이후 순서를 학생들에게 넘겨요.</p>
+          <p><strong>23–28분 · 최종 추리</strong>　서로 다른 친구를 설명하는 것 같았던 힌트 두 개를 찾아요. 모둠에서 비교한 뒤, 반 전체가 의심하는 번호 두 개를 정해 입력해요.</p>
+          {round ? result ? <div className={styles.privateCard}>
+            <h3>서로 다른 이름은 무엇이었을까요?</h3>
+            <p><strong>{round.majority}</strong> 21장 · <strong>{round.minority}</strong> 2장</p>
+            <p>다른 이름을 받은 번호는 <strong>{round.different.map(seatNo).sort((a, b) => a - b).join("번, ")}번</strong></p>
+            <p>반의 최종 지목은 {guesses.filter((id) => round.different.includes(id)).length}명 적중!</p>
+          </div> : <form className={styles.form} onSubmit={(event) => { event.preventDefault(); setResult(true); }}>
+            <div className={styles.numberGuesses}>{guesses.map((guess, i) => <label key={i}>후보 {i + 1}
+              <select value={guess} required onChange={(event) => setGuesses(guesses.map((value, j) => i === j ? event.target.value : value))}>
+                <option value="">번호 선택</option>
+                {classmates.filter(({ no }) => no !== guesses[1 - i]).map(({ no }) => <option key={no} value={no}>{seatNo(no)}번</option>)}
+              </select>
+            </label>)}</div>
+            <button className={styles.red} disabled={!guesses.every(Boolean)}>두 번호로 확정하고 정답 공개</button>
+          </form> : <p>첫 번째 카드에서 판을 시작하면 후보 번호를 고를 수 있어요.</p>}
+          <p><strong>28–30분 · 마무리</strong>　정체가 갈린 힌트 하나를 다시 들어 보고, 3학년 결심이나 담벼락 엽서 한두 줄을 읽은 뒤 학생 진행으로 넘겨요.</p>
+          {result && <button type="button" onClick={() => { if (window.confirm("이번 판의 카드와 결과를 닫을까요?")) { setRound(null); setResult(false); setStage(0); } }}>게임 마치기</button>}
         </>}
         </div>
       </section>
@@ -173,8 +210,7 @@ export default function YearEndPage() {
       </section>
       <details className={styles.paper}>
         <summary>진행용 도구</summary>
-        <p>화면 공유를 끈 뒤 진행 탭을 사용하세요.</p>
-        <a href="?desk=1" target="_blank" rel="noopener">진행 탭 새로 열기</a>
+        {round && <button type="button" onClick={start}>비밀 카드 다시 섞기</button>}
         {posts.length > 0 && <button type="button" onClick={() => {
           if (window.confirm("이 브라우저에 저장된 엽서를 모두 지울까요?")) {
             setMessage(savePosts([]) ? "담벼락을 비웠어요." : "화면을 비웠지만 브라우저 저장을 확인할 수 없어요.");

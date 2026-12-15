@@ -350,3 +350,25 @@
 .workspace { margin: 1rem 0; padding: 14px; border: 1px dashed #a28d73; border-radius: 12px; }
 .secret { white-space: pre-wrap; }
 .winter input { display: block; width: 100%; background: #fffaf0; border: 1px solid #a28d73; border-radius: 10px; padding: 9px; margin: .3em 0; }
+
+.numberCards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(66px, 1fr));
+  gap: 8px;
+  margin: 15px 0 0;
+}
+.numberCards button { min-height: 52px; background: #1e563f; color: #fff5dd; }
+.numberCards button:disabled { background: #e5dac2; color: #224c39; }
+.numberCards span { display: block; font-size: .75rem; }
+.privateCard {
+  max-width: 540px;
+  margin: 15px auto;
+  padding: clamp(16px, 4vw, 32px);
+  border-radius: 15px;
+  border: 2px solid #ddb47b;
+  background: #154534;
+  color: #fff4d5;
+  text-align: center;
+}
+.privateCard > strong { display: block; margin: 0 0 14px; font-size: clamp(1.7rem, 5vw, 3rem); }
+.numberGuesses { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
