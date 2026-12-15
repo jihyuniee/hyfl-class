@@ -10,6 +10,10 @@ const decorations = {
   "3학년의 결심": { tone: "sage", sticker: "★" },
   "친구들에게 남기는 말": { tone: "cream", sticker: "❄" },
 };
+function topicLabel(topic: string) {
+  return topic === "친구들에게 남기는 말" ? "친구들에게 남기고 싶은 말" : topic;
+}
+
 type Status = "loading" | "signed-out" | "blocked" | "ready" | "error";
 
 export function PostcardWall({ guestToken }: { guestToken: string | null }) {
@@ -132,7 +136,7 @@ export function PostcardWall({ guestToken }: { guestToken: string | null }) {
     {status === "ready" && <>
       {guestToken && <form className={styles.form} onSubmit={submitGuest}>
         <label>주제<select value={draft.topic} disabled={busy} onChange={(event) => setDraft({ ...draft, topic: event.target.value })}>
-          {Object.keys(decorations).map((topic) => <option key={topic}>{topic}</option>)}
+          {Object.keys(decorations).map((topic) => <option key={topic} value={topic}>{topicLabel(topic)}</option>)}
         </select></label>
         <label>엽서 한 줄<textarea value={draft.note} disabled={busy} required maxLength={240} rows={2}
           placeholder="함께 읽고 싶은 문장을 남겨 주세요." onChange={(event) => setDraft({ ...draft, note: event.target.value })} /></label>
@@ -144,7 +148,7 @@ export function PostcardWall({ guestToken }: { guestToken: string | null }) {
           const decoration = decorations[entry.topic as keyof typeof decorations] ?? decorations["친구들에게 남기는 말"];
           return <article key={entry.id} className={styles.sticky} data-tone={decoration.tone}>
             <span className={styles.sticker} aria-hidden="true">{decoration.sticker}</span>
-            <h3>{entry.topic}</h3><p>{entry.note}</p>
+            <h3>{topicLabel(entry.topic)}</h3><p>{entry.note}</p>
           </article>;
         })}
       </div>
