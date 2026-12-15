@@ -268,3 +268,7 @@
   .snowfall { display: none; }
   .stages :is(button, .art) { transition: none; }
 }
+
+.workspace { margin: 1rem 0; padding: 14px; border: 1px dashed #a28d73; border-radius: 12px; }
+.secret { white-space: pre-wrap; }
+.winter input { display: block; width: 100%; background: #fffaf0; border: 1px solid #a28d73; border-radius: 10px; padding: 9px; margin: .3em 0; }

@@ -2,11 +2,12 @@
 
 import { useEffect, useState, type CSSProperties, type FormEvent } from "react";
 import styles from "./winter.module.css";
+import { Reflection, TeacherDesk, revealKey, type Reveal } from "./Paperless";
 
 const stages = [
-  { name: "추리", time: "0–10분", title: "비밀 규칙 찾기", art: "gift" },
-  { name: "회고", time: "10–17분", title: "올해의 세 가지", art: "letters" },
-  { name: "나눔", time: "17–30분", title: "동그랗게 모이기", art: "globe" },
+  { name: "회고", time: "3–9분", title: "올해의 세 가지", art: "letters" },
+  { name: "나눔", time: "9–20분", title: "동그랗게 모이기", art: "globe" },
+  { name: "추리", time: "20–28분", title: "비밀 규칙 찾기", art: "gift" },
 ];
 
 const prompts = [
@@ -29,11 +30,20 @@ type Post = { topic: string; note: string };
 export default function YearEndPage() {
   const [stage, setStage] = useState(0);
   const [showRules, setShowRules] = useState(false);
-  const [rules, setRules] = useState("");
+  const [reveal, setReveal] = useState<Reveal | null>(null);
+  const [teacherMode, setTeacherMode] = useState(false);
   const [posts, setPosts] = useState<Post[]>([]);
   const [message, setMessage] = useState("");
 
   useEffect(() => {
+    setTeacherMode(new URLSearchParams(location.search).get("desk") === "1");
+    function loadReveal() {
+      try { setReveal(JSON.parse(localStorage.getItem(revealKey) ?? "null")); }
+      catch { setReveal(null); }
+    }
+    const listen = (event: StorageEvent) => { if (event.key === revealKey || event.key === null) loadReveal(); };
+    loadReveal();
+    window.addEventListener("storage", listen);
     try {
       const saved: unknown = JSON.parse(localStorage.getItem("hyfl-year-end-wall") ?? "[]");
       if (Array.isArray(saved)) {
@@ -42,6 +52,7 @@ export default function YearEndPage() {
     } catch {
       // The activity remains usable when browser storage is unavailable.
     }
+    return () => window.removeEventListener("storage", listen);
   }, []);
 
   function savePosts(next: Post[]) {
@@ -66,6 +77,8 @@ export default function YearEndPage() {
     form.reset();
   }
 
+
+  if (teacherMode) return <div className={styles.winter}><TeacherDesk /></div>;
 
   return (
     <div className={styles.winter}>
@@ -107,27 +120,24 @@ export default function YearEndPage() {
         <div key={stage} className={styles.unwrapped}>
         <h2 id="activity-heading">{stages[stage].title}</h2>
         {stage === 0 && <>
-          <p>네 사람이 공유하는 비밀 규칙의 신호와 행동을 찾아보세요.</p>
-          <ol>
-            <li><strong>0–4분</strong> · 모둠별로 누가 어떤 신호 뒤에 무엇을 했는지 목격담을 맞춰요.</li>
-            <li><strong>4–6분</strong> · 종이에 의심되는 4명과 알아낸 규칙 1개를 쓰고 비밀투표해요.</li>
-            <li><strong>6–10분</strong> · 진행 학생이 득표 상위 4명을 발표하고, 선생님이 마피아와 정답 규칙을 공개해요.</li>
-          </ol>
-          <button type="button" className={styles.red} aria-expanded={showRules} aria-controls="winter-answer" onClick={() => setShowRules(!showRules)}>
-            {showRules ? "정답 접기" : "투표가 끝났어요 · 규칙 공개"}
-          </button>
-          <div id="winter-answer" hidden={!showRules} className={styles.answer}>
-            <p>{rules.trim() || "선생님이 실시한 비밀 규칙과 마피아의 정체를 발표합니다."}</p>
-            <p>마피아를 3명 이상 찾고 실제 규칙의 신호와 행동을 하나 이상 맞히면 우리 반의 추리 성공!</p>
-          </div>
+          <p>각 주제에서 세 가지까지 적어 봐요. 한두 가지만 적거나 건너뛰어도 괜찮아요.</p>
+          <div className={styles.cards}>{prompts.map(([title, hint]) => <article key={title}><h3>{title}</h3><p>{hint}</p></article>)}</div>
+          <Reflection />
         </>}
         {stage === 1 && <>
-          <p>종이나 개인 메모에 세 가지씩 써 봐요. 한두 가지만 적거나 건너뛰어도 괜찮아요.</p>
-          <div className={styles.cards}>{prompts.map(([title, hint]) => <article key={title}><h3>{title}</h3><p>{hint}</p></article>)}</div>
+          <p>동그랗게 앉아요. 진행 학생부터 20초 정도씩 나누고 싶은 이야기 한 가지를 말해요. 패스해도 괜찮아요.</p>
+          <p>이야기를 들으면서 누가 같은 신호 뒤에 같은 행동을 했는지 기억해요. 모둠이 모이면 목격담을 맞춰 봐요.</p>
         </>}
         {stage === 2 && <>
-          <p><strong>17–26분</strong> · 동그랗게 앉아요. 진행 학생이 먼저 말하고, 모두 한 사람당 20초 정도로 나누고 싶은 이야기나 고민 하나를 나눠요. 패스해도 괜찮아요.</p>
-          <p><strong>26–30분</strong> · 원하는 친구 2~3명이 3학년 결심 하나를 발표하고, 담벼락에 붙은 엽서 몇 장을 함께 읽어요.</p>
+          <p>각 모둠 대표가 진행 기기에서 후보 네 명과 비밀 규칙 하나를 입력해요.</p>
+          <button type="button" className={styles.red} disabled={!reveal} aria-expanded={showRules && !!reveal} aria-controls="winter-answer" onClick={() => setShowRules(!showRules)}>
+            {showRules && reveal ? "정답 접기" : reveal ? "정답 열기" : "정답 공개 대기 중"}
+          </button>
+          <div id="winter-answer" hidden={!showRules || !reveal} className={styles.answer}>
+            {reveal && <><p><strong>마피아</strong> · {reveal.mafia.join(", ")}</p><p>{reveal.rules}</p></>}
+            <p>마피아 세 명 이상과 신호·행동을 함께 맞히면 추리 성공이에요.</p>
+          </div>
+          <p><strong>28–30분</strong> · 공유할 결심이나 엽서를 한두 개 읽고, 이후 순서를 학생들에게 넘겨요.</p>
         </>}
         </div>
       </section>
@@ -144,12 +154,10 @@ export default function YearEndPage() {
           <article key={i}><strong>{entry.topic}</strong><p>{entry.note}</p></article>
         ))}</div>
       </section>
-      <details className={styles.paper} onToggle={(event) => {
-        if (event.currentTarget.open) setShowRules(false);
-      }}>
-        <summary>선생님 진행 준비</summary>
-        <p>전자칠판 공유 전에 마피아 4명을 정하고 같은 규칙을 쪽지로 전해 주세요. 진행 학생에게는 진행할 때 쓸 신호만 알려줍니다. 실제 규칙을 아래에 입력하면 현재 화면에서 투표 후 공개할 수 있어요. 입력 내용은 새로고침하면 사라집니다.</p>
-        <label>공개할 비밀 규칙<textarea value={rules} onChange={(event) => setRules(event.target.value)} maxLength={1000} rows={3} placeholder="신호와 그때 해야 하는 행동을 한 줄씩 적어 주세요." /></label>
+      <details className={styles.paper}>
+        <summary>진행용 도구</summary>
+        <p>화면 공유를 끈 뒤 진행 탭을 사용하세요.</p>
+        <a href="?desk=1" target="_blank" rel="noopener">진행 탭 새로 열기</a>
         {posts.length > 0 && <button type="button" onClick={() => {
           if (window.confirm("이 브라우저에 저장된 엽서를 모두 지울까요?")) {
             setMessage(savePosts([]) ? "담벼락을 비웠어요." : "화면을 비웠지만 브라우저 저장을 확인할 수 없어요.");
