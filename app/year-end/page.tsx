@@ -31,10 +31,10 @@ function pickTwo<T>(items: T[]) {
 }
 
 const prompts = [
-  ["가장 기억에 남는 순간", "다시 떠올리면 웃음이 나는 장면은?"],
   ["가장 감사한 일", "고맙다고 말하고 싶은 사람이나 일이 있었나요?"],
   ["가장 힘들었던 순간", "그때 나에게 힘이 된 것은 무엇이었나요?"],
   ["3학년이 되는 내 결심", "언제, 무엇을 해 보고 싶은가요?"],
+  ["친구들에게 남기고 싶은 말", "우리 반 친구들에게 남기고 싶은 말을 한 문장으로 적어요."],
 ];
 
 const snowflakes = Array.from({ length: 38 }, (_, index) => ({
@@ -156,7 +156,7 @@ export default function YearEndPage() {
           </>}
         </>}
         {stage === 1 && <>
-          <p><strong>5–11분 · 혼자 회고</strong>　네 주제에 세 가지씩 적고 저장해요. 힘들었던 순간은 공유하고 싶은 범위에서 적어요.</p>
+          <p><strong>5–11분 · 혼자 회고</strong>　감사한 일, 힘들었던 순간, 3학년 결심은 세 가지씩, 친구들에게 남기고 싶은 말은 한 문장만 적어요. 힘들었던 순간은 공유하고 싶은 범위에서 적어요.</p>
           <div className={styles.cards}>{prompts.map(([title, hint]) => <article key={title}><h3>{title}</h3><p>{hint}</p></article>)}</div>
           <Reflection />
           <PostcardWall guestToken={guestToken} />
