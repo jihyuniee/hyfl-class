@@ -1,3 +1,5 @@
+@import url("https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Noto+Sans+KR:wght@400;500;600;700&display=swap");
+
 .winter {
   --pine: #1f5545;
   --pine-dark: #143f33;
@@ -8,8 +10,9 @@
   max-width: 1120px;
   margin: 0 auto;
   color: var(--ink);
+  font-family: "Noto Sans KR", system-ui, sans-serif;
 }
-.winter h1, .winter h2 { font-family: Georgia, "Noto Serif KR", Batang, serif; letter-spacing: -.04em; }
+.winter h1, .winter h2 { font-family: "Gowun Batang", "Noto Serif KR", Batang, serif; letter-spacing: -.04em; }
 .winter h1 { color: inherit; font-size: clamp(2.5rem, 7vw, 5rem); line-height: 1.08; margin: .2em 0; }
 .winter h2 { color: var(--pine-dark); font-size: clamp(1.5rem, 4vw, 2.3rem); margin: 0 0 .45em; }
 .winter p, .winter li { font-size: 1rem; line-height: 1.65; margin: .55em 0; }
@@ -18,18 +21,47 @@
 .winter :is(button, textarea, select, summary):focus-visible { outline: 3px solid #bc6540; outline-offset: 3px; }
 .hero {
   position: relative; isolation: isolate; overflow: hidden;
-  padding: clamp(24px, 5vw, 54px); border-radius: 24px;
-  background: radial-gradient(ellipse at 82% 20%, #387760, transparent 52%), var(--pine-dark);
-  color: var(--paper);
+  display: grid; grid-template-columns: 1.2fr 1fr; align-items: center;
+  min-height: 370px; padding: clamp(20px, 5vw, 52px);
+  border: 1px solid #c7af81; border-radius: 28px;
+  background: radial-gradient(ellipse at 78% 42%, #fffdf3 0, transparent 53%), #f8ecd2;
+  color: var(--pine-dark);
 }
-.hero > div:first-child { position: relative; z-index: 1; }
-.label { font-weight: 700; color: #ffe5b6; }
-.ornament {
-  position: absolute; right: 4%; bottom: 4%; transform: rotate(-12deg);
-  color: #ffebc6; opacity: .45; font-size: clamp(1.5rem, 6vw, 5rem);
-  pointer-events: none;
+.hero::before {
+  content: ""; pointer-events: none; position: absolute; inset: 10px;
+  border: 1px solid #bca477; border-radius: 21px; opacity: .6;
 }
-.ornament span { position: relative; bottom: .6em; font-size: 1.5em; }
+.hero h1 { color: #8d303b; }
+.label { font-weight: 700; color: var(--pine); }
+.treeScene {
+  position: relative; aspect-ratio: 1 / 1.08; max-width: 390px; width: 100%;
+  justify-self: center; display: grid; place-items: center;
+}
+.tree { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 16px 19px #4b35172b); }
+.treeScene span {
+  position: absolute; color: #986324; font-size: clamp(1.2rem, 3.5vw, 2.5rem);
+  text-shadow: 0 0 9px #ffdb74, 0 0 17px #fff5c3;
+  animation: glow 3.2s ease-in-out infinite alternate;
+}
+.treeScene span:nth-of-type(1) { top: 4%; left: 48%; animation-delay: -.4s; }
+.treeScene span:nth-of-type(2) { top: 24%; left: 19%; animation-delay: -2s; }
+.treeScene span:nth-of-type(3) { top: 27%; right: 12%; animation-delay: -1.5s; }
+.treeScene span:nth-of-type(4) { bottom: 17%; left: 14%; animation-delay: -.8s; }
+.treeScene span:nth-of-type(5) { top: 50%; left: 55%; font-size: 1rem; }
+.treeScene span:nth-of-type(6) { bottom: 21%; right: 14%; animation-delay: -2.6s; }
+@keyframes glow {
+  from { opacity: .35; transform: scale(.8); }
+  to { opacity: 1; transform: scale(1.12); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .treeScene span { animation: none; }
+}
+@media (max-width: 640px) {
+  .hero { grid-template-columns: 1fr; padding: 26px 20px; min-height: 0; }
+  .treeScene { grid-row: 1; max-width: 212px; }
+  .hero > div:first-child { text-align: center; }
+  .hero .timer { justify-content: center; }
+}
 .timer { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 1.2rem; }
 .timer span { font-variant-numeric: tabular-nums; font-weight: 800; font-size: 1.45rem; margin-right: .5em; }
 .winter button { color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: .55em .85em; font-weight: 700; }

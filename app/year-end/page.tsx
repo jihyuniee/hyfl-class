@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useState, type FormEvent } from "react";
 import styles from "./winter.module.css";
 
@@ -93,7 +94,10 @@ export default function YearEndPage() {
             <button type="button" onClick={() => { setEndsAt(null); setSeconds(1800); }}>초기화</button>
           </div>
         </div>
-        <div aria-hidden="true" className={styles.ornament}>❄<span>✦</span>❄</div>
+        <div aria-hidden="true" className={styles.treeScene}>
+          <Image src="/year-end-tree.webp" alt="" width={400} height={600} priority className={styles.tree} />
+          <span>✦</span><span>✧</span><span>✦</span><span>✧</span><span>✦</span><span>✧</span>
+        </div>
       </header>
       <nav className={styles.stages} aria-label="연말 활동 단계">
         {stages.map((item, index) => (
