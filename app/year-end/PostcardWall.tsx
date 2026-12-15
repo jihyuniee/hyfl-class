@@ -150,6 +150,7 @@ export function PostcardWall({ guestToken }: { guestToken: string | null }) {
           return <article key={entry.id} className={styles.sticky} data-tone={decoration.tone}>
             <span className={styles.sticker} aria-hidden="true">{decoration.sticker}</span>
             <h3>{topicLabel(entry.topic)}</h3><p>{entry.note}</p>
+            {entry.author_name && <footer className={styles.postcardAuthor}>{entry.author_name}</footer>}
           </article>;
         })}
       </div>
