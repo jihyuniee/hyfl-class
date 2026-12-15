@@ -20,23 +20,10 @@ type Post = { topic: string; note: string };
 
 export default function YearEndPage() {
   const [stage, setStage] = useState(0);
-  const [seconds, setSeconds] = useState(1800);
-  const [endsAt, setEndsAt] = useState<number | null>(null);
   const [showRules, setShowRules] = useState(false);
   const [rules, setRules] = useState("");
   const [posts, setPosts] = useState<Post[]>([]);
   const [message, setMessage] = useState("");
-
-  useEffect(() => {
-    if (endsAt === null) return;
-    const tick = () => {
-      const remaining = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
-      setSeconds(remaining);
-      if (!remaining) setEndsAt(null);
-    };
-    const timer = window.setInterval(tick, 200);
-    return () => window.clearInterval(timer);
-  }, [endsAt]);
 
   useEffect(() => {
     try {
@@ -71,7 +58,6 @@ export default function YearEndPage() {
     form.reset();
   }
 
-  const clock = [Math.floor(seconds / 60), seconds % 60].map((part) => String(part).padStart(2, "0")).join(":");
 
   return (
     <div className={styles.winter}>
@@ -80,22 +66,12 @@ export default function YearEndPage() {
           <p className={styles.label}>2학년 2반의 크리스마스</p>
           <h1>우리 반의 겨울</h1>
           <p>비밀 규칙을 찾고, 함께 보낸 한 해를 돌아봐요.</p>
-          <div className={styles.timer}>
-            <span aria-label="남은 활동 시간">{clock}</span>
-            <button type="button" className={styles.red} disabled={!seconds} onClick={() => {
-              if (endsAt !== null) {
-                setSeconds(Math.max(0, Math.ceil((endsAt - Date.now()) / 1000)));
-                setEndsAt(null);
-              } else {
-                setEndsAt(Date.now() + seconds * 1000);
-              }
-            }}>{endsAt !== null ? "일시정지" : seconds === 1800 ? "30분 시작" : "계속하기"}</button>
-            <button type="button" className={styles.reset} onClick={() => { setEndsAt(null); setSeconds(1800); }}>초기화</button>
-          </div>
         </div>
         <div aria-hidden="true" className={styles.treeScene}>
           <div className={styles.art} data-art="tree" />
-          <span>✦</span><span>✧</span><span>✦</span><span>✧</span><span>✦</span><span>✧</span><span>✦</span><span>✧</span>
+          <div className={styles.sparkles}>
+            {Array.from({ length: 16 }, (_, index) => <span key={index} />)}
+          </div>
         </div>
       </header>
       <nav className={styles.stages} aria-label="연말 활동 단계">
@@ -120,7 +96,7 @@ export default function YearEndPage() {
         <div key={stage} className={styles.unwrapped}>
         <h2 id="activity-heading">{stages[stage].title}</h2>
         {stage === 0 && <>
-          <p>다현이와 인아가 진행합니다. 네 사람이 공유하는 비밀 규칙의 신호와 행동을 찾아보세요.</p>
+          <p>네 사람이 공유하는 비밀 규칙의 신호와 행동을 찾아보세요.</p>
           <ol>
             <li><strong>0–4분</strong> · 모둠별로 누가 어떤 신호 뒤에 무엇을 했는지 목격담을 맞춰요.</li>
             <li><strong>4–6분</strong> · 종이에 의심되는 4명과 알아낸 규칙 1개를 쓰고 비밀투표해요.</li>
@@ -139,7 +115,7 @@ export default function YearEndPage() {
           <div className={styles.cards}>{prompts.map(([title, hint]) => <article key={title}><h3>{title}</h3><p>{hint}</p></article>)}</div>
         </>}
         {stage === 2 && <>
-          <p><strong>17–26분</strong> · 동그랗게 앉아요. 다현이와 인아가 먼저 말하고, 모두 한 사람당 20초 정도로 나누고 싶은 이야기나 고민 하나를 나눠요. 패스해도 괜찮아요.</p>
+          <p><strong>17–26분</strong> · 동그랗게 앉아요. 진행 학생이 먼저 말하고, 모두 한 사람당 20초 정도로 나누고 싶은 이야기나 고민 하나를 나눠요. 패스해도 괜찮아요.</p>
           <p><strong>26–30분</strong> · 원하는 친구 2~3명이 3학년 결심 하나를 발표하고, 담벼락에 붙은 엽서 몇 장을 함께 읽어요.</p>
         </>}
         </div>
@@ -161,7 +137,7 @@ export default function YearEndPage() {
         if (event.currentTarget.open) setShowRules(false);
       }}>
         <summary>선생님 진행 준비</summary>
-        <p>전자칠판 공유 전에 마피아 4명을 정하고 같은 규칙을 쪽지로 전해 주세요. 다현이와 인아에게는 진행할 때 쓸 신호만 알려줍니다. 실제 규칙을 아래에 입력하면 현재 화면에서 투표 후 공개할 수 있어요. 입력 내용은 새로고침하면 사라집니다.</p>
+        <p>전자칠판 공유 전에 마피아 4명을 정하고 같은 규칙을 쪽지로 전해 주세요. 진행 학생에게는 진행할 때 쓸 신호만 알려줍니다. 실제 규칙을 아래에 입력하면 현재 화면에서 투표 후 공개할 수 있어요. 입력 내용은 새로고침하면 사라집니다.</p>
         <label>공개할 비밀 규칙<textarea value={rules} onChange={(event) => setRules(event.target.value)} maxLength={1000} rows={3} placeholder="신호와 그때 해야 하는 행동을 한 줄씩 적어 주세요." /></label>
         {posts.length > 0 && <button type="button" onClick={() => {
           if (window.confirm("이 브라우저에 저장된 엽서를 모두 지울까요?")) {
