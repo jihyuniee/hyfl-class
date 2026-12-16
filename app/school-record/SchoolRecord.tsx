@@ -3,6 +3,7 @@
 import { createClient, type Session } from "@supabase/supabase-js";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
+  autonomousLimit,
   activityOptions, count, form, priorityMarkers, readPriority, submissionIssue, summaryFields, textFields, writePriority,
   type ActivityField, type Answers, type TextField,
 } from "./form";
@@ -198,7 +199,7 @@ function StudentForm({ student }: { student: Student }) {
               </div>
             </fieldset>
           ) : field("priority", 3)}
-          {field("autonomous", 6, 500)}
+          {field("autonomous", 6, autonomousLimit)}
         </Section>
         <Section id="career" title={form.sections[1]}>
           <p>{form.careerPrompts[0]} 추가 내용은 선택 사항입니다.</p>

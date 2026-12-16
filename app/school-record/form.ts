@@ -1,3 +1,5 @@
+export const autonomousLimit = 2000;
+
 export const form = {
   "title": "자율·진로활동 작성하기",
   "autonomousColumns": [
@@ -38,7 +40,7 @@ export const form = {
     ]
   ],
   "sections": [
-    "자율 (500자)",
+    `자율 (${autonomousLimit.toLocaleString("ko-KR")}자)`,
     "진로 (500자)",
     "종합 의견 (300자)",
     "기타"
@@ -102,7 +104,9 @@ export function activityNames(answers: Answers, key: ActivityField) {
 }
 
 export function submissionIssue(answers: Answers) {
-  if (count(answers.autonomous) > 500) return "자율활동 내용을 500자 이내로 작성하세요.";
+  if (count(answers.autonomous) > autonomousLimit) {
+    return `자율활동 내용을 ${autonomousLimit.toLocaleString("ko-KR")}자 이내로 작성하세요.`;
+  }
   if (count(answers.career) > 500) return "진로활동 내용을 500자 이내로 작성하세요.";
   if (summaryFields.reduce((sum, key) => sum + count(answers[key]), 0) > 300) {
     return "종합 의견을 모두 합해 300자 이내로 작성하세요.";
