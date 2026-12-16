@@ -229,7 +229,7 @@ export default function YearEndPage() {
               }}>
                 <h3>{playerLabel(voter)}의 비밀 투표</h3>
                 <p role="status">두 명을 눌러 선택해요. {guesses.length}/2명 선택</p>
-                <div className={styles.choiceCards} role="group" aria-label="마피아 후보">
+                <div className={`${styles.choiceCards} ${styles.ballotChoices}`} role="group" aria-label="마피아 후보">
                   {players.filter(({ no }) => no !== voter).map(({ no }) => {
                     const selected = guesses.includes(no);
                     return <button key={no} type="button" aria-pressed={selected}

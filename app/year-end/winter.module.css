@@ -360,11 +360,22 @@
 
 .numberCards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(108px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 7.5rem), 1fr));
   gap: 8px;
   margin: 15px 0 0;
 }
-.numberCards button { min-height: 52px; background: #1e563f; color: #fff5dd; }
+.numberCards button {
+  min-height: 52px;
+  padding-inline: .3rem;
+  white-space: nowrap;
+  background: #1e563f;
+  color: #fff5dd;
+}
+.ballotChoices button {
+  justify-self: stretch;
+  padding-inline: .25rem;
+  white-space: nowrap;
+}
 .numberCards button:disabled { background: #e5dac2; color: #224c39; }
 .numberCards span { display: block; font-size: .75rem; }
 .privateCard {
