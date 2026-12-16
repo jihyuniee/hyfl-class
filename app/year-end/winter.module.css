@@ -306,15 +306,21 @@
   box-shadow: 0 1px 2px #0004;
   transform: rotate(12deg);
 }
-.sticky h3, .sticky p { font-family: "Nanum Pen Script", "Gowun Batang", "Noto Sans KR", cursive; }
-.sticky h3 { color: var(--stamp); margin: 0 31px 0 0; font-size: 1.56rem; line-height: 1.1; }
-.sticky p {
-  white-space: pre-wrap;
+.sticky :is(h3, p, ol) {
+  font-family: "Nanum Pen Script", "Gowun Batang", "Noto Sans KR", cursive;
+  word-break: keep-all;
   overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+.sticky h3 { color: var(--stamp); margin: 0 31px 0 0; font-size: 1.56rem; line-height: 1.1; }
+.sticky :is(p, ol) {
+  white-space: pre-wrap;
   font-size: clamp(1.45rem, 2.1vw, 1.78rem);
   line-height: 1.17;
   margin: .34em 0 0;
 }
+.sticky ol { padding-inline-start: 1.1em; }
+.sticky li + li { margin-block-start: .25em; }
 .form { display: grid; gap: 10px; margin: 1rem 0; }
 .form button { justify-self: start; }
 .winter :is(textarea, select) { display: block; width: 100%; color: var(--ink); background: #fffaf0; border: 1px solid #a28d73; border-radius: 10px; padding: 9px; margin: .3em 0; }
