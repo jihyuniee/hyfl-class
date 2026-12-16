@@ -306,17 +306,18 @@
   box-shadow: 0 1px 2px #0004;
   transform: rotate(12deg);
 }
+.sticky h3 { font-family: "Nanum Pen Script", "Gowun Batang", "Noto Sans KR", cursive; }
 .sticky :is(h3, p, ol) {
-  font-family: "Nanum Pen Script", "Gowun Batang", "Noto Sans KR", cursive;
   word-break: keep-all;
   overflow-wrap: anywhere;
   text-wrap: pretty;
 }
 .sticky h3 { color: var(--stamp); margin: 0 31px 0 0; font-size: 1.56rem; line-height: 1.1; }
 .sticky :is(p, ol) {
+  font-family: "Malgun Gothic", "맑은 고딕", "Noto Sans KR", "Apple SD Gothic Neo", sans-serif;
   white-space: pre-wrap;
-  font-size: clamp(1.45rem, 2.1vw, 1.78rem);
-  line-height: 1.17;
+  font-size: clamp(1rem, 1.2vw, 1.125rem);
+  line-height: 1.6;
   margin: .34em 0 0;
 }
 .sticky ol { padding-inline-start: 1.1em; }
