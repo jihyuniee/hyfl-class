@@ -390,3 +390,19 @@
 .wallFilter select { max-width: 100%; min-height: 44px; padding: 6px 12px; border: 1px solid #9e9278; border-radius: 9px; background: #fffaf0; color: #193c30; font: inherit; }
 .postcardAuthor { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px 8px; margin-top: 10px; font-size: .82rem; font-weight: 700; }
 .postcardAuthor time { font-weight: 400; }
+
+.resultCard { max-width: 760px; padding-inline: clamp(10px, 3vw, 24px); }
+.resultCard h3 { font-size: clamp(1.4rem, 3vw, 2rem); margin-block: 0 .45em; }
+.resultCard h4 { font-size: clamp(1.1rem, 2vw, 1.4rem); margin-block: .65em .35em; }
+.resultCard p { margin-block: .35em; }
+.bonusChoices { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: clamp(4px, 1vw, 8px); }
+.bonusChoices button {
+  justify-self: stretch;
+  min-width: 0;
+  min-height: 44px;
+  padding: 5px 2px;
+  font-size: clamp(.875rem, 1.6vw, 1rem);
+  line-height: 1.2;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}

@@ -195,7 +195,7 @@ export default function YearEndPage() {
         </>}
         {stage === 2 && <>
           <p><strong>23–28분 · 비밀 투표</strong>　카드를 확인한 기기에서 한 사람씩 자기 번호를 누르고, 마피아라고 생각하는 두 사람에게 투표해요. 모두 투표하면 가장 많은 표를 받은 두 사람 조합을 공개해요. 두 명을 모두 맞히면 시민 승리, 한 명이라도 틀리거나 1위 조합이 동점이면 마피아 승리예요.</p>
-          {round ? result ? <div className={styles.privateCard} aria-live="polite">
+          {round ? result ? <div className={`${styles.privateCard} ${styles.resultCard}`} aria-live="polite">
             <h3>{citizensWin ? "🎉 시민 승리!" : "🎭 마피아 승리!"}</h3>
             {finalPair.length > 0
               ? <p>최다 득표 조합 ({highestVotes}/{voteCount}표) · {finalPair.map(playerLabel).join(" / ")}<br />{citizensWin ? "정답이에요! 두 명 모두 맞혔어요." : `두 명을 모두 맞히지 못했어요. ${hits}명 적중!`}</p>
@@ -207,7 +207,7 @@ export default function YearEndPage() {
               {!showChoices ? <button type="button" className={styles.red} onClick={() => setShowChoices(true)}>보기 열기</button>
                 : nameResult ? <p><strong>{nameGuess === round.majority ? "정답이에요!" : "틀렸어요!"}</strong> 선택 · {nameGuess} / 시민 카드 · {round.majority}</p>
                 : <form className={styles.form} onSubmit={(event) => { event.preventDefault(); if (nameGuess) setNameResult(true); }}>
-                  <div className={styles.choiceCards} role="group" aria-label="시민 카드 속 인물">
+                  <div className={`${styles.choiceCards} ${styles.bonusChoices}`} role="group" aria-label="시민 카드 속 인물">
                     {cardNames.map((name) => <button key={name} type="button" aria-pressed={nameGuess === name}
                       onClick={() => setNameGuess(nameGuess === name ? "" : name)}>
                       {nameGuess === name && <span aria-hidden="true">✓ </span>}{name}
