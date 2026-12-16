@@ -18,7 +18,7 @@ const teacherNames = [
   "김담이", "조홍매", "김영은", "표은식", "강민지", "류찬근", "이영훈", "크래그",
   "최규동", "이수영", "김민진", "정규성", "이채린", "이지현",
 ];
-const cardNames = [...new Set([...classmates.map(({ name }) => name), ...teacherNames])];
+const cardNames = [...new Set([...classmates.map(({ name }) => name), ...teacherNames.map((name) => `${name} 선생님`)])];
 const seatNo = (id: string) => Number(id.slice(-2));
 
 type Round = { majority: string; minority: string; cards: Record<string, string> };
