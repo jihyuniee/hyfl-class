@@ -16,6 +16,7 @@ type Database = { public: {
   Views: Record<never, never>;
   Functions: {
     school_record_workspace: { Args: Record<never, never>; Returns: Student | Teacher | null };
+    school_record_activity_references: { Args: Record<never, never>; Returns: ActivityReference[] };
     school_record_save: { Args: { p_answers: Answers; p_revision: number; p_submit: boolean }; Returns: Saved };
   };
 } };
@@ -30,6 +31,7 @@ function getClient() {
   return authClient;
 }
 
+type ActivityReference = { activity: string; body: string };
 type Saved = { answers: Answers; revision: number; updated_at: string; submitted_at: string | null };
 type Student = {
   role: "student"; name: string; class_id: string; student_number: string; response: Saved | null; is_test?: boolean;
@@ -74,6 +76,50 @@ function Checklist({ field, columns, answers, onChange }: {
         })}
       </div>
     </fieldset>
+  );
+}
+
+function StudentReferences({ submitted }: { submitted: boolean }) {
+  const [references, setReferences] = useState<ActivityReference[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      try {
+        const { data, error } = await getClient().rpc("school_record_activity_references");
+        if (error) throw error;
+        if (active) setReferences(data);
+      } catch {
+        if (active) setFailed(true);
+      }
+    }
+    void load();
+    return () => { active = false; };
+  }, [attempt]);
+
+  return (
+    <Section id="activity-references" title="내 활동 참고자료">
+      {failed ? (
+        <div>
+          <p role="alert">참고자료를 불러오지 못했습니다.</p>
+          <button type="button" className={styles.secondary} onClick={() => {
+            setFailed(false);
+            setAttempt(previous => previous + 1);
+          }}>다시 불러오기</button>
+        </div>
+      ) : references === null ? <p role="status">참고자료를 불러오는 중입니다.</p>
+        : references.length === 0 ? <p>등록된 참고자료가 없습니다.</p>
+        : <>
+          <dl className={styles.responses}>
+            {references.map(({ activity, body }) => (
+              <div key={activity}><dt>{activity}</dt><dd>{body}</dd></div>
+            ))}
+          </dl>
+          {!submitted && <p>자료를 참고해 내가 맡은 역할, 직접 한 일, 배운 점을 아래 작성란에 추가하세요.</p>}
+        </>}
+    </Section>
   );
 }
 
@@ -169,8 +215,10 @@ function StudentForm({ student }: { student: Student }) {
     }}>
       <div className={styles.identity}><span>학번 <strong>{student.student_number}</strong></span><span>이름 <strong>{student.name}</strong></span></div>
       <nav className={styles.formNav} aria-label="작성 항목 바로가기">
+        {!student.is_test && <a href="#activity-references">내 활동 참고자료</a>}
         {sections.map((id, index) => <a key={id} href={`#${id}`}>{form.sections[index]}</a>)}
       </nav>
+      {!student.is_test && <StudentReferences submitted={submitted} />}
       <fieldset className={styles.formFields} disabled={pending || submitted || confirmSubmit}>
         <legend>항목 및 내용</legend>
         <Section id="autonomous" title={form.sections[0]}>
