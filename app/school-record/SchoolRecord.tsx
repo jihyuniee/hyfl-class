@@ -17,6 +17,8 @@ type Database = { public: {
   Functions: {
     school_record_workspace: { Args: Record<never, never>; Returns: Student | Teacher | null };
     school_record_activity_references: { Args: Record<never, never>; Returns: ActivityReference[] };
+    school_record_save_activity_supplement: { Args: { p_activity: string; p_supplement: string; p_revision: number }; Returns: SavedSupplement };
+    school_record_class_activity_supplements: { Args: Record<never, never>; Returns: ClassSupplement[] };
     school_record_save: { Args: { p_answers: Answers; p_revision: number; p_submit: boolean }; Returns: Saved };
   };
 } };
@@ -31,7 +33,9 @@ function getClient() {
   return authClient;
 }
 
-type ActivityReference = { activity: string; body: string };
+type SavedSupplement = { supplement: string; revision: number };
+type ActivityReference = SavedSupplement & { activity: string; body: string };
+export type ClassSupplement = { student_number: string; activity: string; supplement: string };
 type Saved = { answers: Answers; revision: number; updated_at: string; submitted_at: string | null };
 type Student = {
   role: "student"; name: string; class_id: string; student_number: string; response: Saved | null; is_test?: boolean;
@@ -39,8 +43,9 @@ type Student = {
 export type ReportRow = {
   student_number: string; name: string; status: "missing" | "draft" | "submitted";
   updated_at: string | null; submitted_at: string | null; answers: Answers | null; is_test?: boolean;
+  supplements?: ClassSupplement[];
 };
-export type Teacher = { role: "teacher"; name: string; class_id: string; students: ReportRow[] };
+export type Teacher = { role: "teacher"; name: string; class_id: string; students: ReportRow[]; supplementsUnavailable?: boolean };
 
 type Account =
   | { kind: "loading" | "signed-out" | "blocked" | "error" }
@@ -79,7 +84,72 @@ function Checklist({ field, columns, answers, onChange }: {
   );
 }
 
-function StudentReferences({ submitted }: { submitted: boolean }) {
+function ActivitySupplement({ reference }: { reference: ActivityReference }) {
+  const [saved, setSaved] = useState<SavedSupplement>(reference);
+  const [draft, setDraft] = useState(reference.supplement);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+  const saving = useRef(false);
+  const dirty = draft.trim() !== saved.supplement;
+
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+
+  async function save() {
+    if (!dirty || saving.current) return;
+    saving.current = true;
+    setPending(true);
+    setError("");
+    setMessage("");
+    try {
+      const { data, error } = await getClient().rpc("school_record_save_activity_supplement", {
+        p_activity: reference.activity,
+        p_supplement: draft.trim(),
+        p_revision: saved.revision,
+      });
+      if (error) throw error;
+      setSaved(data);
+      setDraft(data.supplement);
+      setMessage("덧붙인 내용을 저장했습니다.");
+    } catch (failure) {
+      const conflict = typeof failure === "object" && failure !== null && "code" in failure && failure.code === "40001";
+      setError(conflict
+        ? "다른 창에서 먼저 저장했습니다. 지금 쓴 글을 복사해 두고 새로고침하세요."
+        : "덧붙인 내용을 저장하지 못했습니다. 다시 시도해 주세요.");
+    } finally {
+      saving.current = false;
+      setPending(false);
+    }
+  }
+
+  return (
+    <article className={styles.activityReference}>
+      <h3>{reference.activity}</h3>
+      <p className={styles.referenceBody}>{reference.body}</p>
+      <label className={styles.answer}>
+        <span>{reference.activity} · 내 경험 덧붙이기</span>
+        <textarea rows={3} maxLength={4000} disabled={pending} value={draft}
+          onChange={event => {
+            setDraft(Array.from(event.target.value).slice(0, 2000).join(""));
+            setMessage("");
+          }}
+          placeholder="내가 맡은 역할, 직접 한 일, 배운 점을 적어 주세요." />
+      </label>
+      <div className={styles.buttonRow}>
+        <button type="button" onClick={() => void save()} disabled={pending || !dirty}>덧붙인 내용 저장</button>
+        <small role="status">{pending ? "저장 중…" : message || (dirty ? "저장하지 않은 내용이 있습니다." : "")}</small>
+      </div>
+      {error && <p role="alert" className={styles.error}>{error}</p>}
+    </article>
+  );
+}
+
+function StudentReferences() {
   const [references, setReferences] = useState<ActivityReference[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -112,12 +182,8 @@ function StudentReferences({ submitted }: { submitted: boolean }) {
       ) : references === null ? <p role="status">참고자료를 불러오는 중입니다.</p>
         : references.length === 0 ? <p>등록된 참고자료가 없습니다.</p>
         : <>
-          <dl className={styles.responses}>
-            {references.map(({ activity, body }) => (
-              <div key={activity}><dt>{activity}</dt><dd>{body}</dd></div>
-            ))}
-          </dl>
-          {!submitted && <p>자료를 참고해 내가 맡은 역할, 직접 한 일, 배운 점을 아래 작성란에 추가하세요.</p>}
+          <p>내 활동 자료를 확인하고 활동별로 경험을 덧붙이세요. 저장한 내용은 담임 선생님이 볼 수 있어요.</p>
+          {references.map(reference => <ActivitySupplement key={reference.activity} reference={reference} />)}
         </>}
     </Section>
   );
@@ -218,7 +284,7 @@ function StudentForm({ student }: { student: Student }) {
         {!student.is_test && <a href="#activity-references">내 활동 참고자료</a>}
         {sections.map((id, index) => <a key={id} href={`#${id}`}>{form.sections[index]}</a>)}
       </nav>
-      {!student.is_test && <StudentReferences submitted={submitted} />}
+      {!student.is_test && <StudentReferences />}
       <fieldset className={styles.formFields} disabled={pending || submitted || confirmSubmit}>
         <legend>항목 및 내용</legend>
         <Section id="autonomous" title={form.sections[0]}>
@@ -323,7 +389,18 @@ export default function SchoolRecord() {
           if (!active || version !== attempt) return;
           if (error) setAccount({ kind: "error" });
           else if (!data) setAccount({ kind: "blocked" });
-          else setAccount({ kind: "ready", workspace: data, user: user! });
+          else if (data.role === "student") setAccount({ kind: "ready", workspace: data, user: user! });
+          else {
+            const supplements = await client.rpc("school_record_class_activity_supplements");
+            if (!active || version !== attempt) return;
+            const students = data.students.map(student => ({
+              ...student,
+              supplements: supplements.data?.filter(item => item.student_number === student.student_number) ?? [],
+            }));
+            setAccount({ kind: "ready", user: user!, workspace: {
+              ...data, students, supplementsUnavailable: Boolean(supplements.error),
+            } });
+          }
         } catch {
           if (active && version === attempt) setAccount({ kind: "error" });
         }

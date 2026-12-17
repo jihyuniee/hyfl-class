@@ -30,11 +30,12 @@ function responseEntries(answers: Answers): [string, string][] {
 
 async function downloadReport(teacher: Teacher) {
   const { default: writeXlsxFile } = await import("write-excel-file/browser");
-  const columns = ["학번", "이름", "제출 상태", "마지막 저장", "제출 시각", ...responseEntries({}).map(([label]) => label)];
+  const columns = ["학번", "이름", "제출 상태", "마지막 저장", "제출 시각", ...responseEntries({}).map(([label]) => label), "활동별 덧붙인 내용"];
   const rows = teacher.students.map(student => [
     student.student_number, student.name, statusLabels[student.status],
     formatDate(student.updated_at), formatDate(student.submitted_at),
     ...responseEntries(student.answers ?? {}).map(([, value]) => value),
+    (student.supplements ?? []).map(({ activity, supplement }) => `${activity}\n${supplement}`).join("\n\n"),
   ].map(value => ({ value, type: String, wrap: true })));
   const header = columns.map(value => ({ value, type: String, fontWeight: "bold" as const, backgroundColor: "#E5EDF5" }));
   await writeXlsxFile([header, ...rows], {
@@ -50,6 +51,7 @@ export function TeacherReport({ teacher, refresh }: { teacher: Teacher; refresh:
   const [error, setError] = useState("");
   const counts = { missing: 0, draft: 0, submitted: 0 };
   for (const row of teacher.students) counts[row.status]++;
+  const selectedRow = teacher.students.find(row => row.student_number === selected?.student_number);
   const visible = teacher.students.filter(row => filter === "all" || row.status === filter);
 
   async function download() {
@@ -83,6 +85,7 @@ export function TeacherReport({ teacher, refresh }: { teacher: Teacher; refresh:
           <button type="button" disabled={downloading || !teacher.students.length} onClick={() => void download()}>학급 전체 엑셀 내려받기</button>
         </div>
       </div>
+      {teacher.supplementsUnavailable && <p role="alert" className={styles.error}>활동별로 덧붙인 내용을 불러오지 못했습니다. 새로고침해 주세요.</p>}
       {error && <p role="alert" className={styles.error}>{error}</p>}
       <div className={styles.tableScroll}>
         <table>
@@ -91,17 +94,22 @@ export function TeacherReport({ teacher, refresh }: { teacher: Teacher; refresh:
             <tr key={row.student_number}>
               <td>{row.student_number}</td><td>{row.name}</td><td>{statusLabels[row.status]}</td>
               <td>{formatDate(row.submitted_at) || "—"}</td>
-              <td>{row.answers && <a href="#submitted-response" onClick={() => setSelected(row)} aria-label={`${row.name} 답변 보기`}>보기</a>}</td>
+              <td>{(row.answers || Boolean(row.supplements?.length)) && <a href="#submitted-response" onClick={() => setSelected(row)} aria-label={`${row.name} 답변 보기`}>보기</a>}</td>
             </tr>
           ))}</tbody>
         </table>
       </div>
       {!visible.length && <p>표시할 학생이 없습니다.</p>}
-      {selected?.answers && <section id="submitted-response" className={styles.section} tabIndex={-1}>
-        <h2>{selected.student_number} {selected.name} 제출 답변</h2>
-        <dl className={styles.responses}>{responseEntries(selected.answers).map(([label, value]) => (
+      {selectedRow && <section id="submitted-response" className={styles.section} tabIndex={-1}>
+        <h2>{selectedRow.student_number} {selectedRow.name} 작성 내용</h2>
+        {selectedRow.answers && <dl className={styles.responses}>{responseEntries(selectedRow.answers).map(([label, value]) => (
           <div key={label}><dt>{label}</dt><dd>{value || "—"}</dd></div>
-        ))}</dl>
+        ))}</dl>}
+        {!!selectedRow.supplements?.length && <dl className={styles.responses}>
+          {selectedRow.supplements.map(({ activity, supplement }) => (
+            <div key={activity}><dt>{activity} · 덧붙인 내용</dt><dd>{supplement}</dd></div>
+          ))}
+        </dl>}
         <div className={styles.sectionBody}><button type="button" className={styles.secondary} onClick={() => setSelected(null)}>답변 닫기</button></div>
       </section>}
     </section>

@@ -90,3 +90,12 @@
   .priorityGrid { grid-template-columns: 1fr; }
   .saveBar { bottom: 4rem; }
 }
+
+.activityReference {
+  display: grid;
+  gap: .75rem;
+  padding: .9rem;
+  border: 1px solid #bac8d8;
+  border-radius: .45rem;
+}
+.referenceBody { white-space: pre-wrap; overflow-wrap: anywhere; }
