@@ -1,4 +1,9 @@
 export const autonomousLimit = 2000;
+export const careerByteGuide = 1500;
+
+export function countCareerBytes(value: string) {
+  return new TextEncoder().encode(value.replace(/\r\n?/g, "\n")).length;
+}
 
 export const form = {
   "title": "자율·진로활동 작성하기",
@@ -123,7 +128,6 @@ export function submissionIssue(answers: Answers) {
   if (count(answers.autonomous) > autonomousLimit) {
     return `자율활동 내용을 ${autonomousLimit.toLocaleString("ko-KR")}자 이내로 작성하세요.`;
   }
-  if (count(answers.career) > 500) return "진로활동 내용을 500자 이내로 작성하세요.";
   if (summaryFields.reduce((sum, key) => sum + count(answers[key]), 0) > 300) {
     return "종합 의견을 모두 합해 300자 이내로 작성하세요.";
   }

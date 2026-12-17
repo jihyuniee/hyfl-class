@@ -3,7 +3,7 @@
 import { createClient, type Session } from "@supabase/supabase-js";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
-  autonomousLimit, legacyScienceCareerIndex, scienceAutonomousIndex, referenceCategory,
+  autonomousLimit, careerByteGuide, countCareerBytes, legacyScienceCareerIndex, scienceAutonomousIndex, referenceCategory,
   activityOptions, count, form, priorityMarkers, readPriority, submissionIssue, summaryFields, textFields, writePriority,
   type ActivityField, type Answers, type TextField,
 } from "./form";
@@ -171,13 +171,23 @@ function StudentForm({ student }: { student: Student }) {
   }, [dirty, submitted]);
 
   function field(key: TextField, rows = 2, limit?: number, label = textFields[key]) {
-    const tooLong = Boolean(limit && count(answers[key]) > limit);
+    const isCareer = key === "career";
+    const value = answers[key] ?? "";
+    const length = isCareer ? countCareerBytes(value) : count(value);
+    const guide = isCareer ? careerByteGuide : limit;
+    const unit = isCareer ? "바이트" : "자";
+    const excess = guide === undefined ? 0 : length - guide;
     return (
       <label className={styles.answer}>
         <span>{label}</span>
-        <textarea rows={rows} value={answers[key] ?? ""} maxLength={4000} aria-invalid={tooLong || undefined}
+        <textarea rows={rows} value={value} maxLength={4000} aria-invalid={(!isCareer && excess > 0) || undefined}
           onChange={event => setAnswers(previous => ({ ...previous, [key]: Array.from(event.target.value).slice(0, 2000).join("") }))} />
-        {limit && <small className={tooLong ? styles.error : undefined}>{count(answers[key])} / {limit}자{tooLong && ` · ${count(answers[key]) - limit}자 초과`}</small>}
+        {guide !== undefined && (
+          <small className={excess > 0 ? styles.error : undefined}>
+            {length.toLocaleString("ko-KR")} / {guide.toLocaleString("ko-KR")}{unit}
+            {excess > 0 && ` · ${excess.toLocaleString("ko-KR")}${unit} 초과`}
+          </small>
+        )}
       </label>
     );
   }
@@ -280,7 +290,8 @@ function StudentForm({ student }: { student: Student }) {
           {hadLegacyScience && <p>기존에 진로에서 선택한 과학적 문제해결 서바이벌은 저장된 선택을 그대로 유지합니다. 새로 선택하는 경우 학교 안내에 따라 자율활동에서 선택하세요.</p>}
           <Checklist field="careerActivities" columns={form.careerColumns} answers={answers} onChange={choose} hidden={hadLegacyScience && !answers.autonomousActivities?.includes(scienceAutonomousIndex) ? [] : [legacyScienceCareerIndex]} />
           <p>선택한 활동의 실제 날짜와 내용을 참고해 “활동명(기간)에 참여하여”로 시작하고 본인의 구체적인 경험을 적으세요. 날짜가 자료에 없으면 실제 참여 기간을 확인해 작성하세요.</p>
-          {field("career", 5, 500)}
+          <p>진로활동 전체 분량은 1,500바이트 이내를 권장합니다. 초과해도 작성, 임시저장, 제출할 수 있습니다.</p>
+          {field("career", 5)}
         </Section>
         <Section id="summary" title={form.sections[2]}>
           {field("role")}
