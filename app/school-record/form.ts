@@ -23,7 +23,8 @@ export const form = {
       "역사네컷",
       "전공문화학술제",
       "한영키퍼",
-      "학급특색활동(지역사회 연계 활동)"
+      "학급특색활동(지역사회 연계 활동)",
+      "과학적 문제해결 서바이벌"
     ]
   ],
   "careerColumns": [
@@ -46,12 +47,12 @@ export const form = {
     "기타"
   ],
   "autonomousPrompts": [
-    "참여한 활동에 체크하고, 기재를 희망하는 활동을 ①, ②, ③ 순서로 선택하세요.",
-    "# 우선적으로 기재되었으면 하는 프로그램과 관련하여 구체적 활동 내용을 기재하세요."
+    "참여한 활동 중 기재를 희망하는 활동만 체크하고, ①, ②, ③ 순서로 선택하세요.",
+    "선택한 자율활동의 구체적인 활동 내용을 작성하세요."
   ],
   "careerPrompts": [
-    "참여한 진로활동에 체크하세요.",
-    "덧붙이고 싶은 내용이 있으면 아래에 적으세요."
+    "참여한 진로활동 중 기재를 희망하는 활동만 체크하세요.",
+    "선택한 진로활동의 구체적인 활동 내용을 작성하세요."
   ],
   "summary": [
     "[공동체 역량] 1인 1역할:",
@@ -94,6 +95,21 @@ export const activityOptions = {
   autonomousActivities: form.autonomousColumns.flat(),
   careerActivities: form.careerColumns.flat(),
 };
+
+// Keep all existing stored indices stable. Science survival was formerly career index 3.
+export const legacyScienceCareerIndex = 3;
+export const scienceAutonomousIndex = 18;
+
+export type ReferenceCategory = "autonomous" | "career" | "unclassified";
+export function referenceCategory(activity: string): ReferenceCategory {
+  const normalized = activity.replace(/\s+/gu, "");
+  if (["교내모의유엔", "전공어탐색프로그램", "전공문화학술제", "수련활동", "문화제",
+    "고전깊이읽기", "과학적문제해결서바이벌", "문학답사", "매쓰컨넥트", "법원에가다",
+    "역사네컷", "지리인싸이트", "학교홍보대사단", "강동교육벨트학교연합교육과정", "강동교육벨트학교연합프로그램"].includes(normalized)) return "autonomous";
+  if (["영문학세미나", "교내경영자과정", "고전기반현대사회연구", "데이터분석&코딩",
+    "진로심화스터디", "진로탐색특강", "피지컬컴퓨팅", "사이언스360"].includes(normalized)) return "career";
+  return "unclassified";
+}
 
 export function count(value = "") {
   return Array.from(value).length;

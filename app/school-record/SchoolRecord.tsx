@@ -3,7 +3,7 @@
 import { createClient, type Session } from "@supabase/supabase-js";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
-  autonomousLimit,
+  autonomousLimit, legacyScienceCareerIndex, scienceAutonomousIndex, referenceCategory,
   activityOptions, count, form, priorityMarkers, readPriority, submissionIssue, summaryFields, textFields, writePriority,
   type ActivityField, type Answers, type TextField,
 } from "./form";
@@ -55,9 +55,9 @@ function Section({ id, title, children }: { id: string; title: string; children:
   return <section id={id} className={styles.section}><h2>{title}</h2><div className={styles.sectionBody}>{children}</div></section>;
 }
 
-function Checklist({ field, columns, answers, onChange }: {
+function Checklist({ field, columns, answers, onChange, hidden = [] }: {
   field: ActivityField; columns: ReadonlyArray<readonly string[]>;
-  answers: Answers; onChange: (key: ActivityField, values: number[]) => void;
+  answers: Answers; onChange: (key: ActivityField, values: number[]) => void; hidden?: number[];
 }) {
   const selected = answers[field] ?? [];
   return (
@@ -69,6 +69,7 @@ function Checklist({ field, columns, answers, onChange }: {
           return <div key={choices[0]}>{choices.map((label, index) => {
             const value = offset + index;
             const checked = selected.includes(value);
+            if (hidden.includes(value) && !checked) return null;
             return (
               <label key={label} className={styles.checkOption}>
                 <input type="checkbox" checked={checked} onChange={() => onChange(field,
@@ -84,67 +85,15 @@ function Checklist({ field, columns, answers, onChange }: {
   );
 }
 
-function ActivitySupplement({ reference }: { reference: ActivityReference }) {
-  const [saved, setSaved] = useState<SavedSupplement>(reference);
-  const [draft, setDraft] = useState(reference.supplement);
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
-  const saving = useRef(false);
-  const dirty = draft.trim() !== saved.supplement;
-
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
-
-  async function save() {
-    if (!dirty || saving.current) return;
-    saving.current = true;
-    setPending(true);
-    setError("");
-    setMessage("");
-    try {
-      const { data, error } = await getClient().rpc("school_record_save_activity_supplement", {
-        p_activity: reference.activity,
-        p_supplement: draft.trim(),
-        p_revision: saved.revision,
-      });
-      if (error) throw error;
-      setSaved(data);
-      setDraft(data.supplement);
-      setMessage("덧붙인 내용을 저장했습니다.");
-    } catch (failure) {
-      const conflict = typeof failure === "object" && failure !== null && "code" in failure && failure.code === "40001";
-      setError(conflict
-        ? "다른 창에서 먼저 저장했습니다. 지금 쓴 글을 복사해 두고 새로고침하세요."
-        : "덧붙인 내용을 저장하지 못했습니다. 다시 시도해 주세요.");
-    } finally {
-      saving.current = false;
-      setPending(false);
-    }
-  }
-
+function ReferenceCard({ reference }: { reference: ActivityReference }) {
   return (
     <article className={styles.activityReference}>
       <h3>{reference.activity}</h3>
       <p className={styles.referenceBody}>{reference.body}</p>
-      <label className={styles.answer}>
-        <span>{reference.activity} · 내 경험 덧붙이기</span>
-        <textarea rows={3} maxLength={4000} disabled={pending} value={draft}
-          onChange={event => {
-            setDraft(Array.from(event.target.value).slice(0, 2000).join(""));
-            setMessage("");
-          }}
-          placeholder="내가 맡은 역할, 직접 한 일, 배운 점을 적어 주세요." />
-      </label>
-      <div className={styles.buttonRow}>
-        <button type="button" onClick={() => void save()} disabled={pending || !dirty}>덧붙인 내용 저장</button>
-        <small role="status">{pending ? "저장 중…" : message || (dirty ? "저장하지 않은 내용이 있습니다." : "")}</small>
-      </div>
-      {error && <p role="alert" className={styles.error}>{error}</p>}
+      {reference.supplement.trim() && <div className={styles.answer}>
+        <strong>이전에 저장한 활동별 내용</strong>
+        <p className={styles.referenceBody}>{reference.supplement}</p>
+      </div>}
     </article>
   );
 }
@@ -182,8 +131,16 @@ function StudentReferences() {
       ) : references === null ? <p role="status">참고자료를 불러오는 중입니다.</p>
         : references.length === 0 ? <p>등록된 참고자료가 없습니다.</p>
         : <>
-          <p>내 활동 자료를 확인하고 활동별로 경험을 덧붙이세요. 저장한 내용은 담임 선생님이 볼 수 있어요.</p>
-          {references.map(reference => <ActivitySupplement key={reference.activity} reference={reference} />)}
+          <p>아래 내용은 담임 선생님이 제공한 본인의 활동 참고자료입니다. 모든 활동을 작성할 필요는 없어요. 아래 자율·진로 항목에서 기재를 희망하는 활동만 직접 선택하고, 선택한 활동의 참고자료를 활용해 작성하세요.</p>
+          {(["autonomous", "career", "unclassified"] as const).map(category => {
+            const items = references.filter(reference => referenceCategory(reference.activity) === category);
+            if (category === "unclassified" && !items.length) return null;
+            return <div key={category} className={styles.referenceGroup}>
+              <h3>{category === "autonomous" ? "자율활동 참고자료" : category === "career" ? "진로활동 참고자료" : "분류 확인이 필요한 참고자료"}</h3>
+              {category === "unclassified" && <p>학교 프로그램명과 정확히 일치하는 항목이 없으므로 기재 전 담임 선생님께 확인하세요.</p>}
+              {items.length ? items.map(reference => <ReferenceCard key={reference.activity} reference={reference} />) : <p>등록된 참고자료가 없습니다. 실제로 참여한 활동은 아래에서 직접 선택해 작성할 수 있어요.</p>}
+            </div>;
+          })}
         </>}
     </Section>
   );
@@ -199,6 +156,8 @@ function StudentForm({ student }: { student: Student }) {
   const saving = useRef(false);
   const submitted = Boolean(saved?.submitted_at);
   const dirty = JSON.stringify(answers) !== JSON.stringify(saved?.answers ?? {});
+  const hadLegacyScience = Boolean(student.response?.answers.careerActivities?.includes(legacyScienceCareerIndex));
+  const hasLegacyScience = Boolean(answers.careerActivities?.includes(legacyScienceCareerIndex));
   const summaryCount = summaryFields.reduce((sum, key) => sum + count(answers[key]), 0);
   const priorities = readPriority(answers.priority);
   const selectedActivities = activityOptions.autonomousActivities.filter((_, index) => answers.autonomousActivities?.includes(index));
@@ -288,7 +247,7 @@ function StudentForm({ student }: { student: Student }) {
       <fieldset className={styles.formFields} disabled={pending || submitted || confirmSubmit}>
         <legend>항목 및 내용</legend>
         <Section id="autonomous" title={form.sections[0]}>
-          <Checklist field="autonomousActivities" columns={form.autonomousColumns} answers={answers} onChange={choose} />
+          <Checklist field="autonomousActivities" columns={form.autonomousColumns} answers={answers} onChange={choose} hidden={hasLegacyScience ? [scienceAutonomousIndex] : []} />
           {priorities ? (
             <fieldset className={styles.checklist}>
               <legend>기재 희망 순서</legend>
@@ -313,11 +272,14 @@ function StudentForm({ student }: { student: Student }) {
               </div>
             </fieldset>
           ) : field("priority", 3)}
+          <p>선택한 활동만 작성하세요. 위 참고자료의 활동명과 실제 날짜를 확인하고 <strong>“활동명(기간)에 참여하여”</strong>로 시작해 본인의 역할, 구체적으로 한 일, 배운 점을 이어서 적으세요. 선택하지 않은 활동은 작성하지 않아도 됩니다.</p>
           {field("autonomous", 6, autonomousLimit)}
         </Section>
         <Section id="career" title={form.sections[1]}>
-          <p>{form.careerPrompts[0]} 추가 내용은 선택 사항입니다.</p>
-          <Checklist field="careerActivities" columns={form.careerColumns} answers={answers} onChange={choose} />
+          <p>{form.careerPrompts[0]} 선택하지 않은 활동은 작성하지 않아도 됩니다.</p>
+          {hadLegacyScience && <p>기존에 진로에서 선택한 과학적 문제해결 서바이벌은 저장된 선택을 그대로 유지합니다. 새로 선택하는 경우 학교 안내에 따라 자율활동에서 선택하세요.</p>}
+          <Checklist field="careerActivities" columns={form.careerColumns} answers={answers} onChange={choose} hidden={hadLegacyScience && !answers.autonomousActivities?.includes(scienceAutonomousIndex) ? [] : [legacyScienceCareerIndex]} />
+          <p>선택한 활동의 실제 날짜와 내용을 참고해 <strong>“활동명(기간)에 참여하여”</strong>로 시작하고 본인의 구체적인 경험을 적으세요. 날짜가 자료에 없으면 실제 참여 기간을 확인해 작성하세요.</p>
           {field("career", 5, 500)}
         </Section>
         <Section id="summary" title={form.sections[2]}>

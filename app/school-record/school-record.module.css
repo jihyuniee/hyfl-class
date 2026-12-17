@@ -99,3 +99,6 @@
   border-radius: .45rem;
 }
 .referenceBody { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.referenceGroup { display: grid; gap: .75rem; }
+.referenceGroup > h3 { color: #234468; }
