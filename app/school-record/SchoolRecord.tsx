@@ -272,14 +272,14 @@ function StudentForm({ student }: { student: Student }) {
               </div>
             </fieldset>
           ) : field("priority", 3)}
-          <p>선택한 활동만 작성하세요. 위 참고자료의 활동명과 실제 날짜를 확인하고 <strong>“활동명(기간)에 참여하여”</strong>로 시작해 본인의 역할, 구체적으로 한 일, 배운 점을 이어서 적으세요. 선택하지 않은 활동은 작성하지 않아도 됩니다.</p>
+          <p>선택한 활동만 작성하세요. 위 참고자료의 활동명과 실제 날짜를 확인하고 “활동명(기간)에 참여하여”로 시작해 본인의 역할, 구체적으로 한 일, 배운 점을 이어서 적으세요. 선택하지 않은 활동은 작성하지 않아도 됩니다.</p>
           {field("autonomous", 6, autonomousLimit)}
         </Section>
         <Section id="career" title={form.sections[1]}>
           <p>{form.careerPrompts[0]} 선택하지 않은 활동은 작성하지 않아도 됩니다.</p>
           {hadLegacyScience && <p>기존에 진로에서 선택한 과학적 문제해결 서바이벌은 저장된 선택을 그대로 유지합니다. 새로 선택하는 경우 학교 안내에 따라 자율활동에서 선택하세요.</p>}
           <Checklist field="careerActivities" columns={form.careerColumns} answers={answers} onChange={choose} hidden={hadLegacyScience && !answers.autonomousActivities?.includes(scienceAutonomousIndex) ? [] : [legacyScienceCareerIndex]} />
-          <p>선택한 활동의 실제 날짜와 내용을 참고해 <strong>“활동명(기간)에 참여하여”</strong>로 시작하고 본인의 구체적인 경험을 적으세요. 날짜가 자료에 없으면 실제 참여 기간을 확인해 작성하세요.</p>
+          <p>선택한 활동의 실제 날짜와 내용을 참고해 “활동명(기간)에 참여하여”로 시작하고 본인의 구체적인 경험을 적으세요. 날짜가 자료에 없으면 실제 참여 기간을 확인해 작성하세요.</p>
           {field("career", 5, 500)}
         </Section>
         <Section id="summary" title={form.sections[2]}>
