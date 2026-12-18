@@ -3,8 +3,8 @@
 import { createClient, type Session } from "@supabase/supabase-js";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
-  autonomousLimit, careerByteGuide, countCareerBytes, legacyScienceCareerIndex, scienceAutonomousIndex, referenceCategory,
-  activityOptions, count, form, priorityMarkers, readPriority, submissionIssue, summaryFields, textFields, writePriority,
+  careerByteGuide, countCareerBytes, legacyScienceCareerIndex, scienceAutonomousIndex, referenceCategory,
+  activityOptions, form, priorityMarkers, readPriority, submissionIssue, summaryFields, textFields, writePriority,
   type ActivityField, type Answers, type TextField,
 } from "./form";
 import { TeacherReport, formatDate } from "./TeacherReport";
@@ -158,7 +158,6 @@ function StudentForm({ student }: { student: Student }) {
   const dirty = JSON.stringify(answers) !== JSON.stringify(saved?.answers ?? {});
   const hadLegacyScience = Boolean(student.response?.answers.careerActivities?.includes(legacyScienceCareerIndex));
   const hasLegacyScience = Boolean(answers.careerActivities?.includes(legacyScienceCareerIndex));
-  const summaryCount = summaryFields.reduce((sum, key) => sum + count(answers[key]), 0);
   const priorities = readPriority(answers.priority);
   const selectedActivities = activityOptions.autonomousActivities.filter((_, index) => answers.autonomousActivities?.includes(index));
   const sections = ["autonomous", "career", "summary", "other"] as const;
@@ -170,22 +169,21 @@ function StudentForm({ student }: { student: Student }) {
     return () => window.removeEventListener("beforeunload", handleUnload);
   }, [dirty, submitted]);
 
-  function field(key: TextField, rows = 2, limit?: number, label = textFields[key]) {
-    const isCareer = key === "career";
+  function field(key: TextField, rows = 2) {
     const value = answers[key] ?? "";
-    const length = isCareer ? countCareerBytes(value) : count(value);
-    const guide = isCareer ? careerByteGuide : limit;
-    const unit = isCareer ? "바이트" : "자";
-    const excess = guide === undefined ? 0 : length - guide;
+    const careerBytes = key === "career" ? countCareerBytes(value) : null;
+    const excess = careerBytes === null ? 0 : careerBytes - careerByteGuide;
     return (
       <label className={styles.answer}>
-        <span>{label}</span>
-        <textarea rows={rows} value={value} maxLength={4000} aria-invalid={(!isCareer && excess > 0) || undefined}
-          onChange={event => setAnswers(previous => ({ ...previous, [key]: Array.from(event.target.value).slice(0, 2000).join("") }))} />
-        {guide !== undefined && (
+        <span>{textFields[key]}</span>
+        <textarea rows={rows} value={value} onChange={event => {
+          const nextValue = event.target.value;
+          setAnswers(previous => ({ ...previous, [key]: nextValue }));
+        }} />
+        {careerBytes !== null && (
           <small className={excess > 0 ? styles.error : undefined}>
-            {length.toLocaleString("ko-KR")} / {guide.toLocaleString("ko-KR")}{unit}
-            {excess > 0 && ` · ${excess.toLocaleString("ko-KR")}${unit} 초과`}
+            {careerBytes.toLocaleString("ko-KR")} / {careerByteGuide.toLocaleString("ko-KR")}바이트
+            {excess > 0 && ` · ${excess.toLocaleString("ko-KR")}바이트 초과`}
           </small>
         )}
       </label>
@@ -283,7 +281,7 @@ function StudentForm({ student }: { student: Student }) {
             </fieldset>
           ) : field("priority", 3)}
           <p>선택한 활동만 작성하세요. 위 참고자료의 활동명과 실제 날짜를 확인하고 “활동명(기간)에 참여하여”로 시작해 본인의 역할, 구체적으로 한 일, 배운 점을 이어서 적으세요. 선택하지 않은 활동은 작성하지 않아도 됩니다.</p>
-          {field("autonomous", 6, autonomousLimit)}
+          {field("autonomous", 6)}
         </Section>
         <Section id="career" title={form.sections[1]}>
           <p>{form.careerPrompts[0]} 선택하지 않은 활동은 작성하지 않아도 됩니다.</p>
@@ -297,7 +295,6 @@ function StudentForm({ student }: { student: Student }) {
           {field("role")}
           <h3>{form.summary[1]}</h3>
           {summaryFields.slice(1).map(key => <div key={key}>{field(key, 3)}</div>)}
-          <small className={summaryCount > 300 ? styles.error : undefined}>종합 의견 합계 {summaryCount} / 300자{summaryCount > 300 && ` · ${summaryCount - 300}자 초과`}</small>
         </Section>
         <Section id="other" title={form.sections[3]}>
           <h3>{form.other[0]}</h3>
