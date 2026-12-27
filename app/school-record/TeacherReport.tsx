@@ -13,6 +13,16 @@ const reportLabels: Record<TextField, string> = {
   gratitude: "고마움을 전하고 싶은 친구와 이유", roleModel: "본보기가 되어준 친구와 이유",
 };
 const fields = Object.keys(textFields) as TextField[];
+const reviewActivities = new Set([
+  "고전기반현대사회연구",
+  "역사네컷",
+  "담임 작성본 · 자율·자치활동",
+  "담임 작성본 · 진로활동",
+]);
+
+function reviewRequests(row: ReportRow) {
+  return (row.supplements ?? []).filter(item => reviewActivities.has(item.activity) && item.supplement.trim());
+}
 
 export function formatDate(value?: string | null) {
   return value ? new Intl.DateTimeFormat("ko-KR", {
@@ -45,13 +55,19 @@ async function downloadReport(teacher: Teacher) {
 }
 
 export function TeacherReport({ teacher, refresh }: { teacher: Teacher; refresh: () => void }) {
-  const [filter, setFilter] = useState<keyof typeof statusLabels | "all">("all");
+  const [filter, setFilter] = useState<keyof typeof statusLabels | "all" | "review">("all");
   const [selected, setSelected] = useState<ReportRow | null>(null);
   const [downloading, setDownloading] = useState(false);
   const [error, setError] = useState("");
   const counts = { missing: 0, draft: 0, submitted: 0 };
   for (const row of teacher.students) counts[row.status]++;
   const selectedRow = teacher.students.find(row => row.student_number === selected?.student_number);
+  const reviewEnabled = teacher.class_id === "2026 2학년 2반";
+  const reviewRows = reviewEnabled ? teacher.students.flatMap(row => {
+    const requests = reviewRequests(row);
+    return requests.length ? [{ row, requests }] : [];
+  }) : [];
+  const reviewing = filter === "review";
   const visible = teacher.students.filter(row => filter === "all" || row.status === filter);
 
   async function download() {
@@ -74,10 +90,17 @@ export function TeacherReport({ teacher, refresh }: { teacher: Teacher; refresh:
         <span>제출 완료 <strong>{counts.submitted}명</strong></span>
         <span>작성 중 <strong>{counts.draft}명</strong></span>
         <span>미제출 <strong>{counts.missing}명</strong></span>
+        {reviewEnabled && !teacher.supplementsUnavailable && (
+          <span>수정 요청 <strong>{reviewRows.length}명</strong></span>
+        )}
       </div>
       <div className={styles.toolbar}>
-        <label>제출 상태 <select value={filter} onChange={event => setFilter(event.target.value as typeof filter)}>
+        <label>학생 보기 <select value={filter} onChange={event => {
+          setSelected(null);
+          setFilter(event.target.value as typeof filter);
+        }}>
           <option value="all">전체</option>
+          {reviewEnabled && <option value="review">수정 요청한 학생만</option>}
           {Object.entries(statusLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select></label>
         <div className={styles.buttonRow}>
@@ -87,6 +110,24 @@ export function TeacherReport({ teacher, refresh }: { teacher: Teacher; refresh:
       </div>
       {teacher.supplementsUnavailable && <p role="alert" className={styles.error}>활동별로 덧붙인 내용을 불러오지 못했습니다. 새로고침해 주세요.</p>}
       {error && <p role="alert" className={styles.error}>{error}</p>}
+      {reviewing ? (
+        <section className={styles.section} aria-label="학생 수정 요청">
+          <h2>학생 수정 요청</h2>
+          <div className={styles.sectionBody}>
+            {!teacher.supplementsUnavailable && !reviewRows.length && <p>저장된 수정 요청이 없습니다.</p>}
+            {reviewRows.map(({ row, requests }) => (
+              <article className={styles.activityReference} key={row.student_number}>
+                <h3>{row.student_number} {row.name} · {requests.length}건</h3>
+                <dl className={styles.responses}>
+                  {requests.map(({ activity, supplement }) => (
+                    <div key={activity}><dt>{activity}</dt><dd>{supplement}</dd></div>
+                  ))}
+                </dl>
+              </article>
+            ))}
+          </div>
+        </section>
+      ) : <>
       <div className={styles.tableScroll}>
         <table>
           <thead><tr><th scope="col">학번</th><th scope="col">이름</th><th scope="col">상태</th><th scope="col">제출 시각</th><th scope="col">답변</th></tr></thead>
@@ -112,6 +153,7 @@ export function TeacherReport({ teacher, refresh }: { teacher: Teacher; refresh:
         </dl>}
         <div className={styles.sectionBody}><button type="button" className={styles.secondary} onClick={() => setSelected(null)}>답변 닫기</button></div>
       </section>}
+      </>}
     </section>
   );
 }
