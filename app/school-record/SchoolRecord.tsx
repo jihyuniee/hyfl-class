@@ -85,20 +85,83 @@ function Checklist({ field, columns, answers, onChange, hidden = [] }: {
   );
 }
 
-function ReferenceCard({ reference }: { reference: ActivityReference }) {
+const reviewDeadline = Date.parse("2026-12-28T12:00:00+09:00");
+const reviewActivities = new Set(["고전기반현대사회연구","역사네컷","담임 작성본 · 자율·자치활동","담임 작성본 · 진로활동"]);
+
+function ReferenceCard({ reference, review = false }: { reference: ActivityReference; review?: boolean }) {
+  const [saved, setSaved] = useState<SavedSupplement>(reference);
+  const [draft, setDraft] = useState(reference.supplement);
+  const [pending, setPending] = useState(false);
+  const [closed, setClosed] = useState(() => Date.now() >= reviewDeadline);
+  const [message, setMessage] = useState("");
+
+  useEffect(() => {
+    if (!review || closed) return;
+    const timer = window.setTimeout(() => setClosed(true), Math.max(0, reviewDeadline - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [review, closed]);
+
+  async function saveReview() {
+    if (pending) return;
+    setPending(true);
+    setMessage("");
+    try {
+      const { data, error } = await getClient().rpc("school_record_save_activity_supplement", {
+        p_activity: reference.activity,
+        p_supplement: draft,
+        p_revision: saved.revision,
+      });
+      if (error) {
+        if (error.message === "school_record_review_closed") {
+          setClosed(true);
+          setMessage("수정 요청 접수가 마감되었습니다.");
+        } else {
+          setMessage(error.code === "40001"
+            ? "다른 창에서 내용이 바뀌었습니다. 작성한 내용을 복사한 뒤 새로고침하세요."
+            : "저장하지 못했습니다. 다시 시도하세요.");
+        }
+        return;
+      }
+      setSaved(data);
+      setDraft(data.supplement);
+      setMessage("수정 요청을 저장했습니다.");
+    } catch {
+      setMessage("저장하지 못했습니다. 다시 시도하세요.");
+    } finally {
+      setPending(false);
+    }
+  }
   return (
     <article className={styles.activityReference}>
       <h3>{reference.activity}</h3>
-      <p className={styles.referenceBody}>{reference.body}</p>
-      {reference.supplement.trim() && <div className={styles.answer}>
-        <strong>이전에 저장한 활동별 내용</strong>
-        <p className={styles.referenceBody}>{reference.supplement}</p>
-      </div>}
+      <div style={review ? { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 18rem), 1fr))", gap: "1rem" } : undefined}>
+        <p className={styles.referenceBody}>{reference.body}</p>
+        {review && !closed ? (
+          <div className={styles.answer}>
+            <label className={styles.answer}>
+              <span>수정 요청</span>
+              <textarea rows={4} maxLength={2000} value={draft} disabled={pending} onChange={event => {
+                setDraft(event.target.value);
+                setMessage("");
+              }} />
+            </label>
+            <button type="button" className={styles.secondary} disabled={pending || draft.trim() === saved.supplement} onClick={() => void saveReview()}>
+              {pending ? "저장 중…" : "수정 요청 저장"}
+            </button>
+          </div>
+        ) : saved.supplement.trim() && (
+          <div className={styles.answer}>
+            <strong>{review ? "저장한 수정 요청" : "이전에 저장한 활동별 내용"}</strong>
+            <p className={styles.referenceBody}>{saved.supplement}</p>
+          </div>
+        )}
+      </div>
+      {message && <p role="status">{message}</p>
     </article>
   );
 }
 
-function StudentReferences() {
+function StudentReferences({ classId }: { classId: string }) {
   const [references, setReferences] = useState<ActivityReference[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -118,6 +181,9 @@ function StudentReferences() {
     return () => { active = false; };
   }, [attempt]);
 
+  const review = classId === "2026 2학년 2반";
+  const reviewItems = review ? references?.filter(item => reviewActivities.has(item.activity)) ?? [] : [];
+
   return (
     <Section id="activity-references" title="내 활동 참고자료">
       {failed ? (
@@ -132,8 +198,15 @@ function StudentReferences() {
         : references.length === 0 ? <p>등록된 참고자료가 없습니다.</p>
         : <>
           <p>아래 내용은 담임 선생님이 제공한 본인의 활동 참고자료입니다. 모든 활동을 작성할 필요는 없어요. 아래 자율·진로 항목에서 기재를 희망하는 활동만 직접 선택하고, 선택한 활동의 참고자료를 활용해 작성하세요.</p>
+          {reviewItems.length > 0 && (
+            <div className={styles.referenceGroup}>
+              <h3>새로 받은 활동 자료와 담임 작성본</h3>
+              <p>본인 기록을 확인하고 사실과 다르거나 보완할 부분이 있으면 12월 28일 낮 12시까지 해당 글 옆에 수정 요청을 적고 저장하세요. 수정할 내용이 없으면 그대로 두면 됩니다.</p>
+              {reviewItems.map(item => <ReferenceCard key={item.activity} reference={item} review />)}
+            </div>
+          )}
           {(["autonomous", "career", "unclassified"] as const).map(category => {
-            const items = references.filter(reference => referenceCategory(reference.activity) === category);
+            const items = references.filter(reference => (!review || !reviewActivities.has(reference.activity)) && referenceCategory(reference.activity) === category);
             if (category === "unclassified" && !items.length) return null;
             return <div key={category} className={styles.referenceGroup}>
               <h3>{category === "autonomous" ? "자율활동 참고자료" : category === "career" ? "진로활동 참고자료" : "분류 확인이 필요한 참고자료"}</h3>
@@ -251,7 +324,7 @@ function StudentForm({ student }: { student: Student }) {
         {!student.is_test && <a href="#activity-references">내 활동 참고자료</a>}
         {sections.map((id, index) => <a key={id} href={`#${id}`}>{form.sections[index]}</a>)}
       </nav>
-      {!student.is_test && <StudentReferences />}
+      {!student.is_test && <StudentReferences classId={student.class_id} />}
       <fieldset className={styles.formFields} disabled={pending || submitted || confirmSubmit}>
         <legend>항목 및 내용</legend>
         <Section id="autonomous" title={form.sections[0]}>
