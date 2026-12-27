@@ -133,13 +133,13 @@ function ReferenceCard({ reference, review = false }: { reference: ActivityRefer
   }
   return (
     <article className={styles.activityReference}>
-      <h3>{reference.activity}</h3>
+      <h3>{reference.activity.replace(/^담임 작성본 · /, "")}</h3>
       <div style={review ? { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 18rem), 1fr))", gap: "1rem" } : undefined}>
         <p className={styles.referenceBody}>{reference.body}</p>
         {review && !closed ? (
           <div className={styles.answer}>
             <label className={styles.answer}>
-              <span>수정 요청</span>
+              <span>추가하거나 고칠 내용</span>
               <textarea rows={4} maxLength={2000} value={draft} disabled={pending} onChange={event => {
                 setDraft(event.target.value);
                 setMessage("");
@@ -200,8 +200,8 @@ function StudentReferences({ classId }: { classId: string }) {
           <p>아래 내용은 담임 선생님이 제공한 본인의 활동 참고자료입니다. 모든 활동을 작성할 필요는 없어요. 아래 자율·진로 항목에서 기재를 희망하는 활동만 직접 선택하고, 선택한 활동의 참고자료를 활용해 작성하세요.</p>
           {reviewItems.length > 0 && (
             <div className={styles.referenceGroup}>
-              <h3>새로 받은 활동 자료와 담임 작성본</h3>
-              <p>본인 기록을 확인하고 사실과 다르거나 보완할 부분이 있으면 12월 28일 낮 12시까지 해당 글 옆에 수정 요청을 적고 저장하세요. 수정할 내용이 없으면 그대로 두면 됩니다.</p>
+              <h3>자율·진로 기록 확인</h3>
+              <p>본인 기록을 읽고 추가하거나 고칠 내용이 있으면 12월 28일 낮 12시까지 글 옆에 적고 저장하세요. 수정 요청이 없으면 현재 문안으로 마무리합니다.</p>
               {reviewItems.map(item => <ReferenceCard key={item.activity} reference={item} review />)}
             </div>
           )}
