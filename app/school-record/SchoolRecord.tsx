@@ -156,7 +156,7 @@ function ReferenceCard({ reference, review = false }: { reference: ActivityRefer
           </div>
         )}
       </div>
-      {message && <p role="status">{message}</p>
+      {message && <p role="status">{message}</p>}
     </article>
   );
 }
