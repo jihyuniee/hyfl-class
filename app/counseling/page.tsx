@@ -47,6 +47,7 @@ const PREP_SUBJECTS: { key: keyof PrepFormState; label: string }[] = [
 ];
 
 const ADMIN_PW = "hyfl2025";
+const COUNSELING_DEADLINE = Date.parse("2026-12-29T00:00:00+09:00");
 const MIDTERM_SURVEY_MARKER = "midterm-survey-2026-10-13";
 
 const FIXED_COUNSELING_SLOTS: Slot[] = [
@@ -218,7 +219,8 @@ function PrepSurveyView({ prep }: { prep: PrepSurvey }) {
 }
 
 export default function CounselingPage() {
-  const [tab, setTab] = useState<"formal"|"walkin">("formal");
+  const [tab, setTab] = useState<"formal"|"walkin">("walkin");
+  const [applicationsClosed, setApplicationsClosed] = useState(() => Date.now() >= COUNSELING_DEADLINE);
 
   const [slots,        setSlots]        = useState<Slot[]>([]);
   const [applications, setApplications] = useState<Application[]>([]);
@@ -258,9 +260,8 @@ export default function CounselingPage() {
   const [wName,       setWName]       = useState("");
   const [wNameLoading,setWNameLoading]= useState(false);
   const [wContent,    setWContent]    = useState("");
-  const [wPreferred,  setWPreferred]  = useState("");
-  const [wPrivate,    setWPrivate]    = useState(false);
   const [wSubmitting, setWSubmitting] = useState(false);
+  const [wError, setWError] = useState("");
   const [wDone,       setWDone]       = useState(false);
 
   // 관리자
@@ -291,7 +292,17 @@ export default function CounselingPage() {
     setWalkIns(walkIns.filter(walkIn => !isFixedFormalWalkIn(walkIn) && !isMidtermSurveyWalkIn(walkIn)));
   }
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => { if (isAdmin) void load(); }, [isAdmin]);
+
+  useEffect(() => {
+    const remaining = COUNSELING_DEADLINE - Date.now();
+    if (remaining <= 0) {
+      setApplicationsClosed(true);
+      return;
+    }
+    const timer = window.setTimeout(() => setApplicationsClosed(true), remaining);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   // 학번으로 이름 자동 조회
   async function lookupName(no: string, setName: (n: string) => void, setLoading: (b: boolean) => void) {
@@ -552,16 +563,26 @@ export default function CounselingPage() {
 
   // 수시 상담 신청
   async function submitWalkIn() {
-    if (!wNo.trim() || !wName.trim() || !wContent.trim()) return;
+    if (Date.now() >= COUNSELING_DEADLINE) {
+      setApplicationsClosed(true);
+      return;
+    }
+    if (wSubmitting || !wNo.trim() || !wName.trim() || !wContent.trim()) return;
+    setWError("");
     setWSubmitting(true);
-    await supabase.from("counseling_walkins").insert({
+    const { error } = await supabase.from("counseling_walkins").insert({
       student_no: wNo.trim(), name: wName.trim(),
-      content: wContent.trim(), preferred_time: wPreferred.trim() || null,
-      is_private: wPrivate, is_checked: false,
+      content: wContent.trim(), preferred_time: null,
+      is_private: true, is_checked: false,
     });
     setWSubmitting(false);
-    setWNo(""); setWName(""); setWContent(""); setWPreferred(""); setWPrivate(false);
-    setWDone(true); await load();
+    if (error) {
+      setWError("신청을 저장하지 못했어요. 잠시 후 다시 시도해 주세요.");
+      return;
+    }
+    setWNo(""); setWName(""); setWContent("");
+    setWDone(true);
+    if (isAdmin) await load();
   }
 
   async function addSlot() {
@@ -605,12 +626,12 @@ export default function CounselingPage() {
       <div className="hy-hero">
         <h1 style={{ color:"var(--text)", fontSize:"var(--page-title-size)", fontWeight:800, margin:"0 0 8px" }}>💬 상담 신청</h1>
         <p style={{ color:"var(--text-muted)", fontSize:13, margin:0, fontWeight:500, lineHeight:1.7 }}>
-          중간고사가 끝난 지금, 상담 시간을 선택하고<br/>남은 기말고사 계획까지 함께 정리해요
+          12월 28일 밤 12시까지 가장 궁금한 점 한 가지를 적어 신청해 주세요.<br/>상담 시간은 12월 29일 오전에 선생님이 따로 알려드려요.
         </p>
       </div>
 
-      {/* 탭 */}
-      <div style={{ display:"flex", background:"var(--surface-muted)", borderRadius:8, padding:4, gap:4 }}>
+      {/* 관리자 탭 */}
+      {isAdmin && <div style={{ display:"flex", background:"var(--surface-muted)", borderRadius:8, padding:4, gap:4 }}>
         {([{ key:"formal", label:"📅 정식 상담", desc:"집중 상담 기간" },
            { key:"walkin", label:"🙋 수시 상담", desc:"평소 언제든" }] as const).map(t => (
           <button key={t.key} onClick={() => setTab(t.key)}
@@ -621,7 +642,7 @@ export default function CounselingPage() {
             <p style={{ fontSize:11, fontWeight:600, color:"var(--text-subtle)", margin:0 }}>{t.desc}</p>
           </button>
         ))}
-      </div>
+      </div>}
 
       {/* 관리자 로그인 */}
       <div style={{ display:"flex", alignItems:"center", gap:8, justifyContent:"flex-end" }}>
@@ -638,7 +659,7 @@ export default function CounselingPage() {
       </div>
 
       {/* ══ 정식 상담 탭 ══ */}
-      {tab === "formal" && (
+      {isAdmin && tab === "formal" && (
         <div style={{ display:"flex", flexDirection:"column", gap:16 }}>
 
           {/* 관리자: 신청 현황 */}
@@ -984,27 +1005,21 @@ export default function CounselingPage() {
       {/* ══ 수시 상담 탭 ══ */}
       {tab === "walkin" && (
         <div style={{ display:"flex", flexDirection:"column", gap:16 }}>
-          <div style={{ padding:"16px 20px", borderRadius:8, background:"#f0fdf4", border:"1px solid #86efac" }}>
-            <p style={{ fontSize:14, fontWeight:800, color:"#15803d", margin:"0 0 6px" }}>🙋 수시 상담이란?</p>
-            <p style={{ fontSize:13, color:"#166534", margin:0, lineHeight:1.7, fontWeight:500 }}>
-              정식 상담 기간이 아니어도, 고민이나 상담하고 싶은 내용이 있으면 언제든 신청해요.<br/>
-              가능하면 금요일 오후를 희망 시간으로 적어주세요. 선생님이 확인 후 상담 가능한 시간을 연락드릴게요 🙂
-            </p>
-          </div>
-
           {wDone ? (
             <div className="hy-card" style={{ padding:"40px", textAlign:"center" }}>
               <p style={{ fontSize:36, margin:"0 0 12px" }}>✅</p>
               <p style={{ fontSize:16, fontWeight:900, color:"var(--text)", margin:"0 0 8px" }}>상담 신청 완료!</p>
-              <p style={{ fontSize:13, color:"var(--text-muted)", margin:"0 0 20px", lineHeight:1.7 }}>선생님이 확인 후 연락드릴게요 🙂</p>
-              <button onClick={() => setWDone(false)} className="hy-btn hy-btn-primary" style={{ fontSize:13 }}>다시 신청하기</button>
+              <p style={{ fontSize:13, color:"var(--text-muted)", margin:"0 0 20px", lineHeight:1.7 }}>상담 시간은 12월 29일 오전에 선생님이 따로 알려드려요.</p>
             </div>
+          ) : applicationsClosed ? (
+            <div className="hy-card" style={{ padding:"22px 24px" }}>상담 신청이 마감되었어요.</div>
           ) : (
             <div className="hy-card" style={{ padding:"22px 24px" }}>
-              <h3 style={{ fontSize:15, fontWeight:900, color:"var(--text)", margin:"0 0 16px" }}>✏️ 수시 상담 신청</h3>
+              <h3 style={{ fontSize:15, fontWeight:900, color:"var(--text)", margin:"0 0 16px" }}>✏️ 상담 신청서</h3>
               <div style={{ display:"flex", flexDirection:"column", gap:10 }}>
                 <div style={{ position:"relative" }}>
                   <input placeholder="학번 입력하면 이름이 자동으로 나와요" value={wNo}
+                    disabled={wNameLoading || wSubmitting}
                     onChange={e => { setWNo(e.target.value); setWName(""); }}
                     onBlur={() => lookupName(wNo, setWName, setWNameLoading)}
                     className="hy-input" inputMode="numeric"/>
@@ -1015,17 +1030,14 @@ export default function CounselingPage() {
                     👤 {wName} 학생으로 신청해요
                   </div>
                 )}
-                <textarea placeholder={"상담하고 싶은 내용을 편하게 적어줘요 🙂\n(성적, 진로, 친구 관계, 학교생활 등 무엇이든 괜찮아요)"}
+                <label htmlFor="counseling-question">가장 궁금한 점 한 가지</label>
+                <textarea id="counseling-question" placeholder="예: 방학에 어떤 과목부터 공부하면 좋을까요?"
                   value={wContent} onChange={e=>setWContent(e.target.value)}
                   className="hy-input" style={{ minHeight:120, resize:"vertical" }}/>
-                <input placeholder="희망 시간대 (가능하면 금요일 오후)"
-                  value={wPreferred} onChange={e=>setWPreferred(e.target.value)} className="hy-input"/>
-                <label style={{ display:"flex", alignItems:"center", gap:8, fontSize:13, color:"var(--text-muted)", fontWeight:600, cursor:"pointer" }}>
-                  <input type="checkbox" checked={wPrivate} onChange={e=>setWPrivate(e.target.checked)}/>
-                  🔒 내용 비공개 (선생님만 확인)
-                </label>
-                <button onClick={submitWalkIn} disabled={wSubmitting || !wName} className="hy-btn hy-btn-primary"
-                  style={{ fontSize:14, opacity: !wName ? 0.5 : 1 }}>
+                {wError && <p role="alert">{wError}</p>}
+                <button onClick={submitWalkIn}
+                  disabled={wSubmitting || wNameLoading || !wName || !wContent.trim()}
+                  className="hy-btn hy-btn-primary" style={{ fontSize:14 }}>
                   {wSubmitting ? "신청 중..." : "상담 신청하기"}
                 </button>
               </div>
