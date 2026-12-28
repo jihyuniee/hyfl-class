@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { ReportRow, Teacher } from "./SchoolRecord";
+import type { ClassSupplement, ReportRow, Teacher } from "./SchoolRecord";
 import { activityNames, textFields, type Answers, type TextField } from "./form";
 import styles from "./school-record.module.css";
 
@@ -54,7 +54,42 @@ async function downloadReport(teacher: Teacher) {
   }).toFile(`자율-진로활동_${teacher.class_id.replace(/[^\p{L}\p{N}-]/gu, "-")}.xlsx`);
 }
 
-export function TeacherReport({ teacher, refresh }: { teacher: Teacher; refresh: () => void }) {
+type SaveReview = (request: ClassSupplement, reviewed: boolean) => Promise<void>;
+
+function ReviewRequest({ request, saveReview }: { request: ClassSupplement; saveReview: SaveReview }) {
+  const reviewed = request.reviewed;
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState(false);
+
+  async function save(checked: boolean) {
+    setSaving(true);
+    setError(false);
+    try {
+      await saveReview(request, checked);
+    } catch {
+      setError(true);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div>
+      <dt>{request.activity}</dt>
+      <dd>{request.supplement}</dd>
+      <dd>
+        <label>
+          <input type="checkbox" checked={reviewed} disabled={saving}
+            onChange={event => void save(event.target.checked)} /> 확인 완료
+        </label>
+        {error && <p role="alert" className={styles.error}>확인 상태를 저장하지 못했습니다. 새로고침 후 다시 시도해 주세요.</p>}
+      </dd>
+    </div>
+  );
+}
+
+export function TeacherReport({ teacher, refresh, saveReview }: { teacher: Teacher; refresh: () => void; saveReview: SaveReview }) {
+  const [reviewStates, setReviewStates] = useState<Record<string, boolean>>({});
   const [filter, setFilter] = useState<keyof typeof statusLabels | "all" | "review">("all");
   const [selected, setSelected] = useState<ReportRow | null>(null);
   const [downloading, setDownloading] = useState(false);
@@ -104,7 +139,10 @@ export function TeacherReport({ teacher, refresh }: { teacher: Teacher; refresh:
           {Object.entries(statusLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select></label>
         <div className={styles.buttonRow}>
-          <button type="button" className={styles.secondary} onClick={refresh}>새로고침</button>
+          <button type="button" className={styles.secondary} onClick={() => {
+            setReviewStates({});
+            refresh();
+          }}>새로고침</button>
           <button type="button" disabled={downloading || !teacher.students.length} onClick={() => void download()}>학급 전체 엑셀 내려받기</button>
         </div>
       </div>
@@ -119,9 +157,15 @@ export function TeacherReport({ teacher, refresh }: { teacher: Teacher; refresh:
               <article className={styles.activityReference} key={row.student_number}>
                 <h3>{row.student_number} {row.name} · {requests.length}건</h3>
                 <dl className={styles.responses}>
-                  {requests.map(({ activity, supplement }) => (
-                    <div key={activity}><dt>{activity}</dt><dd>{supplement}</dd></div>
-                  ))}
+                  {requests.map(request => {
+                    const key = JSON.stringify([request.student_number, request.activity, request.revision]);
+                    return <ReviewRequest key={key}
+                      request={{ ...request, reviewed: reviewStates[key] ?? request.reviewed }}
+                      saveReview={async (item, checked) => {
+                        await saveReview(item, checked);
+                        setReviewStates(previous => ({ ...previous, [key]: checked }));
+                      }} />;
+                  })}
                 </dl>
               </article>
             ))}

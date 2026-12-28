@@ -18,6 +18,10 @@ type Database = { public: {
     school_record_workspace: { Args: Record<never, never>; Returns: Student | Teacher | null };
     school_record_activity_references: { Args: Record<never, never>; Returns: ActivityReference[] };
     school_record_save_activity_supplement: { Args: { p_activity: string; p_supplement: string; p_revision: number }; Returns: SavedSupplement };
+    school_record_set_request_reviewed: {
+      Args: { p_student_number: string; p_activity: string; p_revision: number; p_reviewed: boolean };
+      Returns: boolean;
+    };
     school_record_class_activity_supplements: { Args: Record<never, never>; Returns: ClassSupplement[] };
     school_record_save: { Args: { p_answers: Answers; p_revision: number; p_submit: boolean }; Returns: Saved };
   };
@@ -35,7 +39,7 @@ function getClient() {
 
 type SavedSupplement = { supplement: string; revision: number };
 type ActivityReference = SavedSupplement & { activity: string; body: string };
-export type ClassSupplement = { student_number: string; activity: string; supplement: string };
+export type ClassSupplement = { student_number: string; activity: string; supplement: string; revision: number; reviewed: boolean };
 type Saved = { answers: Answers; revision: number; updated_at: string; submitted_at: string | null };
 type Student = {
   role: "student"; name: string; class_id: string; student_number: string; response: Saved | null; is_test?: boolean;
@@ -519,7 +523,16 @@ export default function SchoolRecord() {
               ...account.workspace,
               class_id: showTests ? `${account.workspace.class_id} 테스트` : account.workspace.class_id,
               students: showTests ? testStudents : classStudents,
-            }} refresh={() => setReload(value => value + 1)} />
+            }} refresh={() => setReload(value => value + 1)}
+              saveReview={async (request, reviewed) => {
+                const { error } = await getClient().rpc("school_record_set_request_reviewed", {
+                  p_student_number: request.student_number,
+                  p_activity: request.activity,
+                  p_revision: request.revision,
+                  p_reviewed: reviewed,
+                });
+                if (error) throw error;
+              }} />
           </>)}
     </main>
   );
