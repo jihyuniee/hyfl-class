@@ -47,7 +47,7 @@ const PREP_SUBJECTS: { key: keyof PrepFormState; label: string }[] = [
 ];
 
 const ADMIN_PW = "hyfl2025";
-const COUNSELING_DEADLINE = Date.parse("2026-12-29T00:00:00+09:00");
+const COUNSELING_DEADLINE = Date.parse("2026-12-30T00:00:00+09:00");
 const MIDTERM_SURVEY_MARKER = "midterm-survey-2026-10-13";
 
 const FIXED_COUNSELING_SLOTS: Slot[] = [
@@ -626,7 +626,7 @@ export default function CounselingPage() {
       <div className="hy-hero">
         <h1 style={{ color:"var(--text)", fontSize:"var(--page-title-size)", fontWeight:800, margin:"0 0 8px" }}>💬 상담 신청</h1>
         <p style={{ color:"var(--text-muted)", fontSize:13, margin:0, fontWeight:500, lineHeight:1.7 }}>
-          12월 28일 밤 12시까지 가장 궁금한 점 한 가지를 적어 신청해 주세요.<br/>상담 시간은 12월 29일 오전에 선생님이 따로 알려드려요.
+          12월 29일 밤 11시 59분까지 가장 궁금한 점 한 가지를 적어 신청해 주세요.<br/>상담 시간은 선생님이 따로 알려드려요.
         </p>
       </div>
 
@@ -1009,7 +1009,7 @@ export default function CounselingPage() {
             <div className="hy-card" style={{ padding:"40px", textAlign:"center" }}>
               <p style={{ fontSize:36, margin:"0 0 12px" }}>✅</p>
               <p style={{ fontSize:16, fontWeight:900, color:"var(--text)", margin:"0 0 8px" }}>상담 신청 완료!</p>
-              <p style={{ fontSize:13, color:"var(--text-muted)", margin:"0 0 20px", lineHeight:1.7 }}>상담 시간은 12월 29일 오전에 선생님이 따로 알려드려요.</p>
+              <p style={{ fontSize:13, color:"var(--text-muted)", margin:"0 0 20px", lineHeight:1.7 }}>상담 시간은 선생님이 따로 알려드려요.</p>
             </div>
           ) : applicationsClosed ? (
             <div className="hy-card" style={{ padding:"22px 24px" }}>상담 신청이 마감되었어요.</div>
