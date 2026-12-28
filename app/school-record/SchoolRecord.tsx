@@ -89,7 +89,7 @@ function Checklist({ field, columns, answers, onChange, hidden = [] }: {
   );
 }
 
-const reviewDeadline = Date.parse("2026-12-28T12:00:00+09:00");
+const reviewDeadline = Date.parse("2026-12-29T00:00:00+09:00");
 const reviewActivities = new Set(["고전기반현대사회연구","역사네컷","담임 작성본 · 자율·자치활동","담임 작성본 · 진로활동"]);
 
 function ReferenceCard({ reference, review = false }: { reference: ActivityReference; review?: boolean }) {
@@ -205,7 +205,7 @@ function StudentReferences({ classId }: { classId: string }) {
           {reviewItems.length > 0 && (
             <div className={styles.referenceGroup}>
               <h3>자율·진로 기록 확인</h3>
-              <p>본인 기록을 읽고 추가하거나 고칠 내용이 있으면 12월 28일 낮 12시까지 글 옆에 적고 저장하세요. 수정 요청이 없으면 현재 문안으로 마무리합니다.</p>
+              <p>본인 기록을 읽고 추가하거나 고칠 내용이 있으면 12월 28일 밤 11시 59분까지 글 옆에 적고 저장하세요. 수정 요청이 없으면 현재 문안으로 마무리합니다.</p>
               {reviewItems.map(item => <ReferenceCard key={item.activity} reference={item} review />)}
             </div>
           )}
